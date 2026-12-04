@@ -14,13 +14,13 @@ What the operator does once, and what happens on every merge. Production is adde
 
 Needed first: the Cloudflare account with Workers Paid (P-03) and the domain registered through it (P-02).
 
-1. **Account id.** Copy it from the Cloudflare dashboard (the account's overview, 32 characters). It is not a secret, but it is not kept in this public repository either.
+1. **Account id.** In the Cloudflare dashboard, search (Ctrl+K) for "Copy account ID" (32 characters). It is not a secret, but it is not kept in this public repository either.
 
 2. **Bootstrap token.** Create a custom API token, limited to this one account, with an expiry of a day, and these permissions:
    - Account, D1: Edit
    - Account, Workers R2 Storage: Edit
 
-3. **Create the resources.** In a clone of `main`, in Bash (Git Bash on Windows):
+3. **Create the resources.** In a clone of the branch that has this folder, in Bash (Git Bash on Windows):
 
    ```sh
    npm ci
@@ -54,7 +54,7 @@ Needed first: the Cloudflare account with Workers Paid (P-03) and the domain reg
 
    Put neither at repository level, where every workflow run could read them.
 
-8. **Configuration.** In a pull request, replace the two placeholders in `infra/wrangler.jsonc`, each in one place: `REPLACE_WITH_DOMAIN` (giving `staging.<domain>`) and `REPLACE_WITH_D1_DATABASE_ID` (from step 3). Merging it starts the first deploy.
+8. **Configuration.** In a pull request, replace the two placeholders in `infra/wrangler.jsonc`, each in one place: `REPLACE_WITH_DOMAIN` (giving `staging.<domain>`) and `REPLACE_WITH_D1_DATABASE_ID` (from step 3). Merging it starts the first deploy. For the first set-up, do this in the T-019 pull request itself, before it is merged, so that no run on `main` fails.
 
 Until step 8 is merged, the `deploy-staging` job of every run on `main` fails at "Check the deployment settings" and lists what is missing. Nothing is sent to Cloudflare, and pull requests are not affected.
 
