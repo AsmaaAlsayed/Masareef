@@ -55,3 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The time-boxed audit exception for picomatch GHSA-fc5q-39xc-vjpf: GitHub withdrew the advisory on 2026-11-18.
 - The placeholder workspace that gave the pipeline something to run before `packages/core` existed (T-002).
+
+### Security
+
+- Development tools upgraded for three advisories: cross-spawn 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m, Critical; GHSA-m6qr-m48x-3xhh, High) and ws 8.21.0 to 8.23.1 (GHSA-37g9-w4hg-h9qr, High), with wrangler 4.165.0 to 4.171.0 and `@cloudflare/vitest-plugin` 1.8.5 to 1.10.3, which pin ws. No package that ships with the app was affected (NFR-020).
