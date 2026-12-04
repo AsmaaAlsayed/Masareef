@@ -45,7 +45,7 @@ async function stop() {
   if (stack.exitCode !== null || stack.signalCode !== null) return;
   const exited = once(stack, 'exit');
   if (onWindows) spawnSync('taskkill', ['/pid', String(stack.pid), '/T', '/F']);
-  else process.kill(-stack.pid, 'SIGTERM');
+  else process.kill(-stack.pid, 'SIGKILL');
   await exited;
 }
 
