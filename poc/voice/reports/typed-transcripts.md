@@ -14,11 +14,11 @@ Today 2026-11-16, default currency EGP, 126 sentences scored, 8 dropped as ambig
 
 | Measure | Correct | Accuracy | End-to-end target, for reference only |
 | --- | --- | --- | --- |
-| All three fields (amount, category, date) | 125 / 126 | 99.2% | NFR-001: 80% |
+| All three fields (amount, category, date) | 126 / 126 | 100.0% | NFR-001: 80% |
 | Amount | 126 / 126 | 100.0% | NFR-002: 90% |
 | Currency | 126 / 126 | 100.0% | - |
 | Category | 126 / 126 | 100.0% | - |
-| Date | 125 / 126 | 99.2% | - |
+| Date | 126 / 126 | 100.0% | - |
 
 ### By tag
 
@@ -26,7 +26,7 @@ Today 2026-11-16, default currency EGP, 126 sentences scored, 8 dropped as ambig
 | --- | --- | --- | --- | --- |
 | mixed | 30 | 30 / 30 (100.0%) | 30 / 30 (100.0%) | 30 / 30 (100.0%) |
 | piastres_or_fraction | 17 | 17 / 17 (100.0%) | 17 / 17 (100.0%) | 17 / 17 (100.0%) |
-| relative_date | 25 | 24 / 25 (96.0%) | 25 / 25 (100.0%) | 25 / 25 (100.0%) |
+| relative_date | 25 | 25 / 25 (100.0%) | 25 / 25 (100.0%) | 25 / 25 (100.0%) |
 | foreign_currency | 7 | 7 / 7 (100.0%) | 7 / 7 (100.0%) | 7 / 7 (100.0%) |
 | no_category | 7 | 7 / 7 (100.0%) | 7 / 7 (100.0%) | 7 / 7 (100.0%) |
 | digits | 10 | 10 / 10 (100.0%) | 10 / 10 (100.0%) | 10 / 10 (100.0%) |
@@ -36,13 +36,11 @@ Today 2026-11-16, default currency EGP, 126 sentences scored, 8 dropped as ambig
 | transliterated | 4 | 4 / 4 (100.0%) | 4 / 4 (100.0%) | 4 / 4 (100.0%) |
 | standard_arabic | 4 | 4 / 4 (100.0%) | 4 / 4 (100.0%) | 4 / 4 (100.0%) |
 
-### Misses (1)
+### Misses (0)
 
 Every sentence with at least one of amount, currency, category or date wrong. Expected and got read "amount currency, category, date".
 
-| Id | Sentence | Wrong | Expected | Got |
-| --- | --- | --- | --- | --- |
-| ar-061 | من أسبوع دفعت للمدرس خمسمية جنيه | date | 500.00 EGP, education, 2026-11-09 | 500 EGP, education, 2026-11-16 |
+No misses.
 
 ### Dropped before scoring
 
@@ -63,36 +61,33 @@ Today 2026-11-16, default currency EGP, 114 sentences scored, 6 dropped as ambig
 
 | Measure | Correct | Accuracy | End-to-end target, for reference only |
 | --- | --- | --- | --- |
-| All three fields (amount, category, date) | 110 / 114 | 96.5% | NFR-003: 90% |
+| All three fields (amount, category, date) | 113 / 114 | 99.1% | NFR-003: 90% |
 | Amount | 114 / 114 | 100.0% | - |
 | Currency | 114 / 114 | 100.0% | - |
 | Category | 114 / 114 | 100.0% | - |
-| Date | 110 / 114 | 96.5% | - |
+| Date | 113 / 114 | 99.1% | - |
 
 ### By tag
 
 | Tag | Sentences | All three fields | Amount | Currency |
 | --- | --- | --- | --- | --- |
 | piastres_or_fraction | 11 | 11 / 11 (100.0%) | 11 / 11 (100.0%) | 11 / 11 (100.0%) |
-| relative_date | 28 | 24 / 28 (85.7%) | 28 / 28 (100.0%) | 28 / 28 (100.0%) |
+| relative_date | 28 | 27 / 28 (96.4%) | 28 / 28 (100.0%) | 28 / 28 (100.0%) |
 | foreign_currency | 10 | 10 / 10 (100.0%) | 10 / 10 (100.0%) | 10 / 10 (100.0%) |
 | no_category | 6 | 6 / 6 (100.0%) | 6 / 6 (100.0%) | 6 / 6 (100.0%) |
-| digits | 69 | 67 / 69 (97.1%) | 69 / 69 (100.0%) | 69 / 69 (100.0%) |
+| digits | 69 | 68 / 69 (98.6%) | 69 / 69 (100.0%) | 69 / 69 (100.0%) |
 | quantity | 11 | 11 / 11 (100.0%) | 11 / 11 (100.0%) | 11 / 11 (100.0%) |
 | multiple_numbers | 2 | 2 / 2 (100.0%) | 2 / 2 (100.0%) | 2 / 2 (100.0%) |
 | filler | 3 | 3 / 3 (100.0%) | 3 / 3 (100.0%) | 3 / 3 (100.0%) |
 | bare_weekday | 1 | 0 / 1 (0.0%) | 1 / 1 (100.0%) | 1 / 1 (100.0%) |
 
-### Misses (4)
+### Misses (1)
 
 Every sentence with at least one of amount, currency, category or date wrong. Expected and got read "amount currency, category, date".
 
 | Id | Sentence | Wrong | Expected | Got |
 | --- | --- | --- | --- | --- |
-| en-048 | last night's taxi was sixty pounds | date | 60.00 EGP, transport, 2026-11-15 | 60 EGP, transport, 2026-11-16 |
-| en-052 | a week ago I paid the tutor 500 pounds | date | 500.00 EGP, education, 2026-11-09 | 500 EGP, education, 2026-11-16 |
 | en-100 | paid the electricity bill on Friday, 400 pounds | date | 400.00 EGP, bills_utilities, 2026-11-13 | 400 EGP, bills_utilities, 2026-11-16 |
-| en-109 | cab home last night two hundred and twenty pounds | date | 220.00 EGP, transport, 2026-11-15 | 220 EGP, transport, 2026-11-16 |
 
 ### Dropped before scoring
 
