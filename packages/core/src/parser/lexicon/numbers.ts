@@ -325,6 +325,7 @@ export const QUANTITY_PERIOD_WORDS: ReadonlySet<string> = new Set([
   'يوم',
   'ايام',
   'اسبوع',
+  'الاسبوع',
   'اسابيع',
   'شهر',
   'شهور',

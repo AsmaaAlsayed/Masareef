@@ -8,6 +8,7 @@ import {
   NUMBER_VOCABULARY,
   parseAmount,
   parseDate,
+  parseUtterance,
 } from '../index.js';
 
 /** Monday 16 November 2026, the "today" of the FR-027 examples. */
@@ -211,14 +212,32 @@ describe('FR-027 criterion 6: future and unsupported expressions give today, fla
   it('periods_other_than_days_are_unsupported_and_flagged', () => {
     expect(dateOf('last week')).toEqual(flaggedToday());
     expect(dateOf('last month')).toEqual(flaggedToday());
-    expect(dateOf('last night')).toEqual(flaggedToday());
     expect(dateOf('two weeks ago')).toEqual(flaggedToday());
     expect(dateOf('a month ago')).toEqual(flaggedToday());
     expect(dateOf('الشهر اللي فات')).toEqual(flaggedToday());
     expect(dateOf('الاسبوع الماضي')).toEqual(flaggedToday());
-    expect(dateOf('من اسبوع')).toEqual(flaggedToday());
     expect(dateOf('من اسبوعين')).toEqual(flaggedToday());
     expect(dateOf('من تلات شهور')).toEqual(flaggedToday());
+  });
+
+  it('bare_weekday_stays_today_and_flagged', () => {
+    expect(dateOf('on Friday')).toEqual(flaggedToday());
+    expect(dateOf('يوم الجمعة')).toEqual(flaggedToday());
+    expect(dateOf('paid the electricity bill on Friday')).toEqual(flaggedToday());
+    expect(dateOf('دفعت الفاتورة يوم الجمعة')).toEqual(flaggedToday());
+  });
+
+  it('two_weeks_ago_stays_today_and_flagged', () => {
+    expect(dateOf('two weeks ago')).toEqual(flaggedToday());
+    expect(dateOf('2 weeks ago')).toEqual(flaggedToday());
+    expect(dateOf('من أسبوعين')).toEqual(flaggedToday());
+    expect(dateOf('من تلات أسابيع')).toEqual(flaggedToday());
+  });
+
+  it('last_week_stays_today_and_flagged', () => {
+    expect(dateOf('last week')).toEqual(flaggedToday());
+    expect(dateOf('الأسبوع اللي فات')).toEqual(flaggedToday());
+    expect(dateOf('الأسبوع الماضي')).toEqual(flaggedToday());
   });
 
   it('a_weekday_without_last_is_ambiguous_and_flagged', () => {
@@ -244,6 +263,178 @@ describe('FR-027 criterion 6: future and unsupported expressions give today, fla
 
   it('two_expressions_that_agree_are_not_flagged', () => {
     expect(dateOf('yesterday, last sunday')).toEqual(resolved('2026-11-15'));
+  });
+});
+
+describe('FR-027 criterion 7: last night is yesterday', () => {
+  it('last_night_is_yesterday_in_both_languages', () => {
+    expect(dateOf('last night')).toEqual(resolved('2026-11-15'));
+    expect(dateOf('امبارح بالليل')).toEqual(resolved('2026-11-15'));
+  });
+
+  it('last_night_on_new_year_is_last_day_of_previous_year', () => {
+    expect(dateOf('last night', '2027-01-01')).toEqual(resolved('2026-12-31'));
+    expect(dateOf('امبارح بالليل', '2027-01-01')).toEqual(resolved('2026-12-31'));
+  });
+
+  it('last_night_in_the_spellings_the_normaliser_folds', () => {
+    expect(dateOf('Last Night, 50 pounds')).toEqual(resolved('2026-11-15'));
+    expect(dateOf("last night's taxi")).toEqual(resolved('2026-11-15'));
+    expect(dateOf('إمبارح بالليل')).toEqual(resolved('2026-11-15'));
+    expect(dateOf('أول امبارح بالليل')).toEqual(resolved('2026-11-14'));
+  });
+
+  it('the_night_before_last_is_not_last_night', () => {
+    expect(dateOf('the night before last')).toEqual(flaggedToday());
+    expect(dateOf('the night before last night')).toEqual(flaggedToday());
+    expect(dateOf('the evening before last night')).toEqual(flaggedToday());
+    expect(dateOf('the night before yesterday')).toEqual(flaggedToday());
+    expect(dateOf('the week before last')).toEqual(flaggedToday());
+  });
+
+  it('a_final_night_is_not_last_night', () => {
+    expect(dateOf('the last night in the hotel')).toEqual(flaggedToday());
+    expect(dateOf('our last night in Dahab')).toEqual(flaggedToday());
+    expect(dateOf('last night of the trip')).toEqual(flaggedToday());
+  });
+
+  it('night_phrasings_not_decided_yet_are_flagged', () => {
+    expect(dateOf('two nights ago')).toEqual(flaggedToday());
+    expect(dateOf('last evening')).toEqual(flaggedToday());
+    expect(dateOf('الليلة اللي فاتت')).toEqual(flaggedToday());
+    expect(dateOf('من ليلتين')).toEqual(flaggedToday());
+  });
+});
+
+describe('FR-027 criterion 8: a week ago is 7 days before today', () => {
+  it('a_week_ago_is_seven_days_before_today_in_both_languages', () => {
+    expect(dateOf('a week ago')).toEqual(resolved('2026-11-09'));
+    expect(dateOf('من أسبوع')).toEqual(resolved('2026-11-09'));
+  });
+
+  it('a_week_ago_crosses_february', () => {
+    expect(dateOf('a week ago', '2027-03-03')).toEqual(resolved('2027-02-24'));
+    expect(dateOf('من أسبوع', '2027-03-03')).toEqual(resolved('2027-02-24'));
+    expect(dateOf('a week ago', '2028-03-03')).toEqual(resolved('2028-02-25'));
+  });
+
+  it('a_week_ago_in_the_spellings_the_normaliser_folds_and_inside_sentences', () => {
+    expect(dateOf('A week ago, 50 pounds')).toEqual(resolved('2026-11-09'));
+    expect(dateOf('من اسبوع')).toEqual(resolved('2026-11-09'));
+    expect(dateOf('من أُسبوع')).toEqual(resolved('2026-11-09'));
+    expect(dateOf('ومن أسبوع دفعت خمسين جنيه')).toEqual(resolved('2026-11-09'));
+    expect(dateOf('من أسبوع واحد وعشرين جنيه عيش')).toEqual(resolved('2026-11-09'));
+  });
+
+  it('more_or_less_than_a_week_ago_is_flagged_in_English', () => {
+    for (const text of [
+      'half a week ago',
+      'more than a week ago',
+      'over a week ago',
+      'almost a week ago',
+      'about a week ago',
+      'a week and a half ago',
+      'a week and two days ago',
+      'a week or two ago',
+      'a week or so ago',
+      'a week ago or so',
+      'a couple of weeks ago',
+    ]) {
+      expect(dateOf(text), text).toEqual(flaggedToday());
+    }
+  });
+
+  it('more_or_less_than_a_week_ago_is_flagged_in_Arabic', () => {
+    for (const text of [
+      'من أسبوع ونص',
+      'من أسبوع و نص',
+      'من أسبوع ويوم',
+      'من أسبوع ويومين',
+      'من أسبوع وتلات أيام',
+      'من أسبوع إلا يوم',
+      'من أسبوع أو اتنين',
+      'من أسبوع أو عشر أيام',
+      'من أسبوع لأسبوعين',
+      'من أسبوع تقريبا',
+      'من نص أسبوع',
+      'من حوالي أسبوع',
+      'من أكتر من أسبوع',
+      'أكتر من أسبوع',
+      'أقل من أسبوع',
+    ]) {
+      expect(dateOf(text), text).toEqual(flaggedToday());
+    }
+  });
+
+  it('a_week_before_another_day_is_flagged_even_when_that_day_is_7_days_ago', () => {
+    // On a Friday, "last Friday" is also 7 days ago, but the phrase means 14.
+    expect(dateOf('a week ago last Friday', '2026-11-20')).toEqual(flaggedToday('2026-11-20'));
+    expect(dateOf('a week ago last Friday')).toEqual(flaggedToday());
+    expect(dateOf('a week ago on Friday')).toEqual(flaggedToday());
+    expect(dateOf('a week before last Friday')).toEqual(flaggedToday());
+  });
+
+  it('the_week_with_the_article_is_not_a_week_ago', () => {
+    expect(dateOf('من الأسبوع اللي فات')).toEqual(flaggedToday());
+    expect(dateOf('من الأسبوع ده')).toEqual(flaggedToday());
+    expect(dateOf('من أسبوع اللي فات')).toEqual(flaggedToday());
+  });
+
+  it('week_phrasings_not_decided_yet_are_flagged', () => {
+    expect(dateOf('one week ago')).toEqual(flaggedToday());
+    expect(dateOf('1 week ago')).toEqual(flaggedToday());
+    expect(dateOf('من أسبوع واحد')).toEqual(flaggedToday());
+    expect(dateOf('قبل أسبوع')).toEqual(flaggedToday());
+  });
+});
+
+describe('FR-027 criteria 7 and 8 in a whole utterance', () => {
+  const parse = (text: string) =>
+    parseUtterance(text, { language: 'ar', defaultCurrency: 'EGP', today: TODAY });
+
+  it('new_date_words_leave_amount_and_category_unchanged', () => {
+    for (const [text, date] of [
+      ['spent 50 pounds on lunch last night', '2026-11-15'],
+      ['last night spent 50 pounds on lunch', '2026-11-15'],
+      ['spent 50 pounds on lunch a week ago', '2026-11-09'],
+      ['a week ago lunch 50', '2026-11-09'],
+      ['صرفت خمسين جنيه على الغدا امبارح بالليل', '2026-11-15'],
+      ['امبارح بالليل صرفت خمسين جنيه على الغدا', '2026-11-15'],
+      ['صرفت خمسين جنيه على الغدا من أسبوع', '2026-11-09'],
+      ['من أسبوع خمسين جنيه غدا', '2026-11-09'],
+    ] as const) {
+      expect(parse(text), text).toEqual({
+        amount: '50',
+        currency: 'EGP',
+        category: 'food_drink',
+        date,
+        attention: { amount: false, currency: false, category: false, date: false },
+        text,
+      });
+    }
+  });
+
+  it('numbers_in_flagged_week_expressions_are_not_amounts', () => {
+    for (const text of [
+      'a week and two days ago lunch 50',
+      'a week and a half ago lunch 50',
+      'من أسبوع ونص صرفت خمسين على الغدا',
+      'من أسبوع واحد صرفت خمسين على الغدا',
+      'من أسبوع وتلات أيام صرفت خمسين على الغدا',
+    ]) {
+      const result = parse(text);
+      expect(result.amount, text).toBe('50');
+      expect(result.attention, text).toEqual({
+        amount: false,
+        currency: false,
+        category: false,
+        date: true,
+      });
+    }
+  });
+
+  it('a_fraction_of_the_amount_before_a_week_ago_stays_in_the_amount', () => {
+    expect(parse('lunch three pounds and a half a week ago').amount).toBe('3.5');
   });
 });
 
