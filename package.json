@@ -28,6 +28,7 @@
     "e2e:webkit": "npm run e2e -- --project=webkit-*",
     "build": "npm run build --workspaces --if-present && npm run build:worker",
     "build:worker": "wrangler deploy --dry-run --cwd infra --env= --outdir ../apps/api/dist",
+    "smoke:local": "node infra/smoke-local.js",
     "audit": "npm audit --json | node scripts/audit.js",
     "voice:validate": "npm run build && npm run validate --workspace @masareef/poc-voice",
     "voice:score": "npm run build && npm run score --workspace @masareef/poc-voice",
