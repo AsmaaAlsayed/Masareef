@@ -231,19 +231,11 @@ const FIXED: readonly Row[] = [
   ],
 ];
 
-/** Their dates are outside the FR-027 list, so RA-25 keeps them on today, flagged. */
-const BLOCKED_BY_FR_027: readonly Row[] = [
+/** Their dates came with FR-027 criteria 7 and 8 (T-013a). */
+const FIXED_BY_CR_14: readonly Row[] = [
   ['ar-061', 'من أسبوع دفعت للمدرس خمسمية جنيه', '500.00', 'EGP', 'education', '2026-11-09'],
   ['en-048', "last night's taxi was sixty pounds", '60.00', 'EGP', 'transport', '2026-11-15'],
   ['en-052', 'a week ago I paid the tutor 500 pounds', '500.00', 'EGP', 'education', '2026-11-09'],
-  [
-    'en-100',
-    'paid the electricity bill on Friday, 400 pounds',
-    '400.00',
-    'EGP',
-    'bills_utilities',
-    '2026-11-13',
-  ],
   [
     'en-109',
     'cab home last night two hundred and twenty pounds',
@@ -251,6 +243,18 @@ const BLOCKED_BY_FR_027: readonly Row[] = [
     'EGP',
     'transport',
     '2026-11-15',
+  ],
+];
+
+/** A bare weekday does not say which one, so FR-027 criterion 6 keeps it on today, flagged. */
+const BLOCKED_BY_FR_027: readonly Row[] = [
+  [
+    'en-100',
+    'paid the electricity bill on Friday, 400 pounds',
+    '400.00',
+    'EGP',
+    'bills_utilities',
+    '2026-11-13',
   ],
 ];
 
@@ -269,7 +273,19 @@ describe('sentences the typed-transcript score missed (T-007a)', () => {
   }
 });
 
-describe('date expressions outside FR-027 stay on today, flagged (RA-25)', () => {
+describe('sentences with "last night" or "a week ago" (T-013a)', () => {
+  for (const [id, text, amount, currency, category, date] of FIXED_BY_CR_14) {
+    it(`${id}: ${text}`, () => {
+      const result = parse(text);
+      expect(minor(result.amount, result.currency)).toEqual(minor(amount, currency));
+      expect(result.category).toBe(category);
+      expect(result.date).toBe(date);
+      expect(result.attention.date).toBe(false);
+    });
+  }
+});
+
+describe('date expressions outside FR-027 stay on today, flagged (criterion 6)', () => {
   for (const [id, text, amount, currency, category] of BLOCKED_BY_FR_027) {
     it(`${id}: ${text}`, () => {
       const result = parse(text);

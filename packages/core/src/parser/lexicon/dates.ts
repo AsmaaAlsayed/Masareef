@@ -7,13 +7,16 @@
  * team's draft and is reviewed by a native Egyptian Arabic speaker before release (OQ-03,
  * T-085).
  *
- * Supported in R1 (FR-027): today, yesterday, the day before yesterday, N days ago for N from
- * 1 to 30, and last <weekday>. Everything else listed here is recognised only so that it can
+ * Supported in R1 (FR-027): today, yesterday, last night (yesterday), the day before yesterday,
+ * N days ago for N from 1 to 30, a week ago (7 days), and last <weekday>. Everything else listed here is recognised only so that it can
  * be flagged for the user's attention (FR-027 criterion 6) and its numbers kept out of the
  * amount.
  */
 
-/** Fixed phrases and how many days before today they mean. */
+/**
+ * Fixed phrases and how many days before today they mean. "امبارح بالليل" (last night) needs no
+ * entry: "امبارح" already says which day, and "أول امبارح بالليل" stays two days ago.
+ */
 export const RELATIVE_DAY_PHRASES: readonly {
   readonly words: readonly string[];
   readonly daysAgo: number;
@@ -112,6 +115,25 @@ export const FUTURE_MARKERS: readonly (readonly string[])[] = [
 export const LAST_WORD = 'last';
 export const NEXT_WORD = 'next';
 
+/** "last night" is yesterday (FR-027 criterion 7). */
+export const NIGHT_WORD = 'night';
+
+/**
+ * "the last night", "our last night in Dahab", "last night of the trip", "before last night":
+ * next to these, "last night" is a final night or an earlier one, so it is flagged.
+ */
+export const WORDS_BEFORE_OTHER_LAST_NIGHT: ReadonlySet<string> = new Set([
+  'the',
+  'our',
+  'my',
+  'before',
+]);
+export const WORD_AFTER_OTHER_LAST_NIGHT = 'of';
+
+/** "the night before last", "a week before yesterday". */
+export const BEFORE_WORD = 'before';
+export const YESTERDAY_WORD = 'yesterday';
+
 /** "ago" after a count of days or periods. */
 export const AGO_WORD = 'ago';
 
@@ -125,19 +147,70 @@ export const DAY_UNIT_WORDS: ReadonlySet<string> = new Set(['day', 'days', 'يو
 export const TWO_DAYS_WORD = 'يومين';
 
 /**
+ * "a week ago" and "من أسبوع" are 7 days ago (FR-027 criterion 8). Only these two phrasings are
+ * decided: "one week ago", "من أسبوع واحد" and "قبل أسبوع" are flagged until the native-speaker
+ * review (T-085).
+ */
+export const WEEK_WORD = 'week';
+export const WEEK_WORD_ARABIC = 'اسبوع';
+export const WEEK_AGO_PREFIX_ARABIC = 'من';
+
+/**
+ * "the week", the one word here that keeps its article: "من الأسبوع" (from this or last week)
+ * must not be read as "من أسبوع" (a week ago).
+ */
+export const THE_WEEK_WORD_ARABIC = 'الاسبوع';
+
+/** Before "a week ago" or "من أسبوع", these make it more, less or roughly a week. */
+export const INEXACT_WORDS_BEFORE: ReadonlySet<string> = new Set([
+  'half',
+  'quarter',
+  'of',
+  'than',
+  'over',
+  'under',
+  'least',
+  'most',
+  'almost',
+  'nearly',
+  'about',
+  'around',
+  'اكتر',
+  'اكثر',
+  'اقل',
+  'حوالي',
+  'تقريبا',
+]);
+
+/** After "a week ago" or "من أسبوع": "a week ago or so", "a week ago last Friday" (14 days). */
+export const INEXACT_WORDS_AFTER: ReadonlySet<string> = new Set(['or', 'last', 'تقريبا']);
+
+/** Words that join more time to a period: "a week and two days ago", "a week or so ago". */
+export const JOINING_WORDS: ReadonlySet<string> = new Set(['and', 'or']);
+export const SO_WORD = 'so';
+
+/** The same in Arabic: "من أسبوع ويومين", "أو عشر أيام", "إلا يوم", "لأسبوعين". */
+export const JOINING_WORDS_ARABIC: ReadonlySet<string> = new Set(['و', 'او', 'الا', 'ل']);
+export const OR_WORD_ARABIC = 'او';
+
+/**
  * Periods other than a day, including duals ("اسبوعين"). Counted ("two weeks ago", "من
- * شهر"), after last or next, or before a marker ("الشهر اللي فات"), they are unsupported.
+ * شهر"), after last or next, or before a marker ("الشهر اللي فات"), they are unsupported,
+ * except "last night" and "a week ago" above.
  */
 export const PERIOD_WORDS: ReadonlySet<string> = new Set([
-  'week',
+  WEEK_WORD,
   'weeks',
   'weekend',
   'month',
   'months',
   'year',
   'years',
-  'night',
-  'اسبوع',
+  NIGHT_WORD,
+  'nights',
+  'evening',
+  WEEK_WORD_ARABIC,
+  THE_WEEK_WORD_ARABIC,
   'اسابيع',
   'اسبوعين',
   'شهر',
@@ -148,6 +221,9 @@ export const PERIOD_WORDS: ReadonlySet<string> = new Set([
   'سنين',
   'سنوات',
   'سنتين',
+  'ليله',
+  'ليالي',
+  'ليلتين',
 ]);
 
 /**

@@ -5,26 +5,46 @@ import {
   AGO_PREFIX_WORDS,
   AGO_WORD,
   AMBIGUOUS_WEEKDAY_WORDS,
+  BEFORE_WORD,
   DATE_VOCABULARY,
   DAY_PREFIX,
   DAY_UNIT_WORDS,
   FUTURE_MARKERS,
   FUTURE_PHRASES,
+  INEXACT_WORDS_AFTER,
+  INEXACT_WORDS_BEFORE,
+  JOINING_WORDS,
+  JOINING_WORDS_ARABIC,
   LAST_WORD,
   MONTH_WORDS,
   NEXT_WORD,
+  NIGHT_WORD,
+  OR_WORD_ARABIC,
   ORDINAL_SUFFIXES,
   PAST_MARKERS,
   PERIOD_WORDS,
   RELATIVE_DAY_PHRASES,
+  SO_WORD,
   TWO_DAYS_WORD,
+  WEEK_AGO_PREFIX_ARABIC,
+  WEEK_WORD,
+  WEEK_WORD_ARABIC,
   WEEKDAY_WORDS,
+  WORD_AFTER_OTHER_LAST_NIGHT,
+  WORDS_BEFORE_OTHER_LAST_NIGHT,
+  YESTERDAY_WORD,
 } from './lexicon/dates.js';
-import { INDEFINITE_ARTICLE, NUMBER_VOCABULARY } from './lexicon/numbers.js';
+import {
+  FRACTION_WORDS,
+  INDEFINITE_ARTICLE,
+  NUMBER_VOCABULARY,
+  ONE_WORDS,
+} from './lexicon/numbers.js';
 
 /**
  * What a date expression means, independent of the day it is said on. `daysAgo` covers
- * today (0), yesterday (1), the day before yesterday (2) and "N days ago" for N from 1 to 30;
+ * today (0), yesterday and last night (1), the day before yesterday (2), a week ago (7) and
+ * "N days ago" for N from 1 to 30;
  * `weekday` is 0 for Sunday to 6 for Saturday. Anything the app recognises as a date but does
  * not support in R1, including N outside 1 to 30, is `unsupported`.
  */
@@ -58,6 +78,8 @@ export const DATE_AND_NUMBER_VOCABULARY: ReadonlySet<string> = new Set([
 
 const UNSUPPORTED: DateExpression = { kind: 'unsupported' };
 const FUTURE: DateExpression = { kind: 'future' };
+const YESTERDAY: DateExpression = { kind: 'daysAgo', days: 1 };
+const WEEK_AGO: DateExpression = { kind: 'daysAgo', days: 7 };
 
 const lookup = (record: Readonly<Record<string, number>>, token: string | undefined) =>
   token !== undefined && Object.hasOwn(record, token) ? record[token] : undefined;
@@ -88,6 +110,20 @@ function readCount(tokens: readonly string[], index: number) {
   return { count: whole, end: number.end };
 }
 
+/** True when the token at `index` is one of `words`. */
+const isOneOf = (words: ReadonlySet<string>, tokens: readonly string[], index: number) =>
+  words.has(tokens[index] ?? '');
+
+const isFraction = (token: string | undefined) => lookup(FRACTION_WORDS, token) !== undefined;
+
+/** A day or a longer period. */
+const isPeriod = (token: string | undefined) =>
+  token !== undefined && (DAY_UNIT_WORDS.has(token) || PERIOD_WORDS.has(token));
+
+/** True for "more than a week ago", "من أسبوع تقريبا": not exactly 7 days, so not a date. */
+const isInexact = (tokens: readonly string[], start: number, end: number) =>
+  isOneOf(INEXACT_WORDS_BEFORE, tokens, start - 1) || isOneOf(INEXACT_WORDS_AFTER, tokens, end);
+
 const daysAgo = (days: number): DateExpression =>
   Number.isInteger(days) && days >= 1 && days <= MAX_DAYS_AGO
     ? { kind: 'daysAgo', days }
@@ -111,10 +147,13 @@ function readFixedPhrase(tokens: readonly string[], start: number): DateMatch | 
   return phrase && { start, end: start + phrase.words.length, expression: phrase.expression };
 }
 
-/** English: "three days ago", "a day ago", "two weeks ago". */
+/** "a" or a number, as a count. */
+const readEnglishCount = (tokens: readonly string[], start: number) =>
+  tokens[start] === INDEFINITE_ARTICLE ? { count: 1, end: start + 1 } : readCount(tokens, start);
+
+/** English: "three days ago", "a day ago", "a week ago", "two weeks ago". */
 function readEnglishAgo(tokens: readonly string[], start: number): DateMatch | undefined {
-  const counted =
-    tokens[start] === INDEFINITE_ARTICLE ? { count: 1, end: start + 1 } : readCount(tokens, start);
+  const counted = readEnglishCount(tokens, start);
   if (counted === undefined) {
     return undefined;
   }
@@ -126,10 +165,90 @@ function readEnglishAgo(tokens: readonly string[], start: number): DateMatch | u
   if (DAY_UNIT_WORDS.has(unit)) {
     return { start, end, expression: daysAgo(counted.count) };
   }
+  if (unit === WEEK_WORD && tokens[start] === INDEFINITE_ARTICLE) {
+    return { start, end, expression: isInexact(tokens, start, end) ? UNSUPPORTED : WEEK_AGO };
+  }
   return PERIOD_WORDS.has(unit) ? { start, end, expression: UNSUPPORTED } : undefined;
 }
 
-/** Arabic: "من تلات أيام", "قبل يومين", "من يوم واحد", "من اسبوع", "من تلات شهور". */
+/**
+ * English periods before "ago" that no exact count gives: "a week and two days ago", "a week or
+ * so ago", "a week and a half ago", "(a couple of) weeks ago". Unsupported; read as a whole so
+ * that "two days ago" is not taken from the first one.
+ */
+function readInexactEnglishAgo(tokens: readonly string[], start: number): DateMatch | undefined {
+  const unitAt = readEnglishCount(tokens, start)?.end ?? start;
+  if (!isPeriod(tokens[unitAt])) {
+    return undefined;
+  }
+  let at = unitAt + 1;
+  if (isOneOf(JOINING_WORDS, tokens, at)) {
+    at = tokens[at + 1] === SO_WORD ? at + 2 : (readEnglishCount(tokens, at + 1)?.end ?? at + 1);
+    if (isPeriod(tokens[at]) || isFraction(tokens[at])) {
+      at += 1;
+    }
+  }
+  return tokens[at] === AGO_WORD ? { start, end: at + 1, expression: UNSUPPORTED } : undefined;
+}
+
+/**
+ * English "the night before last", "the night before last night", "a week before last friday",
+ * "the night before yesterday". "The day before yesterday" is a fixed phrase, read earlier.
+ */
+function readBeforeLast(tokens: readonly string[], start: number): DateMatch | undefined {
+  if (!isPeriod(tokens[start]) || tokens[start + 1] !== BEFORE_WORD) {
+    return undefined;
+  }
+  const end = start + 3;
+  if (tokens[start + 2] === YESTERDAY_WORD) {
+    return { start, end, expression: UNSUPPORTED };
+  }
+  if (tokens[start + 2] !== LAST_WORD) {
+    return undefined;
+  }
+  const named = isPeriod(tokens[end]) || lookup(WEEKDAY_WORDS, tokens[end]) !== undefined;
+  return { start, end: named ? end + 1 : end, expression: UNSUPPORTED };
+}
+
+/**
+ * The end of what makes "من أسبوع" other than 7 days, when something at `at` does: "ونص",
+ * "ويومين", "وتلات أيام", "إلا يوم", "أو اتنين", "لأسبوعين", "اللي فات"; also "واحد", which is
+ * not a decided phrasing. A number that starts an amount ("من أسبوع خمسين جنيه") does not.
+ */
+function readWeekExtension(tokens: readonly string[], at: number): number | undefined {
+  const marker = phraseAt(tokens, at, PAST_MARKERS) || phraseAt(tokens, at, FUTURE_MARKERS);
+  if (marker > 0) {
+    return at + marker;
+  }
+  if (isOneOf(ONE_WORDS, tokens, at) && readCount(tokens, at)?.count === 1) {
+    return at + 1;
+  }
+  if (!isOneOf(JOINING_WORDS_ARABIC, tokens, at)) {
+    return undefined;
+  }
+  const next = tokens[at + 1];
+  if (isPeriod(next) || next === TWO_DAYS_WORD || isFraction(next)) {
+    return at + 2;
+  }
+  const counted = readCount(tokens, at + 1);
+  if (counted === undefined) {
+    return undefined;
+  }
+  if (isPeriod(tokens[counted.end])) {
+    return counted.end + 1;
+  }
+  return tokens[at] === OR_WORD_ARABIC ? counted.end : undefined;
+}
+
+/** Arabic "من أسبوع", with `at` after the week word. */
+function readArabicWeekAgo(tokens: readonly string[], start: number, at: number): DateMatch {
+  const extension = readWeekExtension(tokens, at);
+  return extension === undefined && !isInexact(tokens, start, at)
+    ? { start, end: at, expression: WEEK_AGO }
+    : { start, end: extension ?? at, expression: UNSUPPORTED };
+}
+
+/** Arabic: "من تلات أيام", "قبل يومين", "من يوم واحد", "من أسبوع", "من تلات شهور". */
 function readArabicAgo(tokens: readonly string[], start: number): DateMatch | undefined {
   const prefix = tokens[start];
   if (prefix === undefined || !AGO_PREFIX_WORDS.has(prefix)) {
@@ -143,8 +262,15 @@ function readArabicAgo(tokens: readonly string[], start: number): DateMatch | un
   if (word === TWO_DAYS_WORD) {
     return { start, end: at + 1, expression: daysAgo(2) };
   }
+  if (word === WEEK_WORD_ARABIC && prefix === WEEK_AGO_PREFIX_ARABIC) {
+    return readArabicWeekAgo(tokens, start, at + 1);
+  }
   if (PERIOD_WORDS.has(word)) {
     return { start, end: at + 1, expression: UNSUPPORTED };
+  }
+  // "من نص أسبوع", "من حوالي أسبوع".
+  if ((isFraction(word) || INEXACT_WORDS_BEFORE.has(word)) && isPeriod(tokens[at + 1])) {
+    return { start, end: at + 2, expression: UNSUPPORTED };
   }
   // The noun before the number, as in "يوم واحد".
   if (DAY_UNIT_WORDS.has(word)) {
@@ -164,7 +290,7 @@ function readArabicAgo(tokens: readonly string[], start: number): DateMatch | un
     : undefined;
 }
 
-/** English "last friday", "next friday", "last week", "next month". */
+/** English "last friday", "next friday", "last night", "last week", "next month". */
 function readLastOrNext(tokens: readonly string[], start: number): DateMatch | undefined {
   const word = tokens[start];
   if (word !== LAST_WORD && word !== NEXT_WORD) {
@@ -179,6 +305,12 @@ function readLastOrNext(tokens: readonly string[], start: number): DateMatch | u
       end,
       expression: word === LAST_WORD ? { kind: 'lastWeekday', weekday } : FUTURE,
     };
+  }
+  if (word === LAST_WORD && target === NIGHT_WORD) {
+    const otherNight =
+      isOneOf(WORDS_BEFORE_OTHER_LAST_NIGHT, tokens, start - 1) ||
+      tokens[end] === WORD_AFTER_OTHER_LAST_NIGHT;
+    return { start, end, expression: otherNight ? UNSUPPORTED : YESTERDAY };
   }
   if (target !== undefined && PERIOD_WORDS.has(target)) {
     return { start, end, expression: word === LAST_WORD ? UNSUPPORTED : FUTURE };
@@ -254,6 +386,8 @@ const READERS = [
   readFixedPhrase,
   readArabicAgo,
   readEnglishAgo,
+  readInexactEnglishAgo,
+  readBeforeLast,
   readLastOrNext,
   readWeekday,
   readMarkedPeriod,
