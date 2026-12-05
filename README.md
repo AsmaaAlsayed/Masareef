@@ -59,7 +59,7 @@ docs/        vision, requirements, architecture, plan and decision records
 
 ```sh
 npm run build --workspace @masareef/web    # apps/web/dist, which the Worker serves
-cp apps/api/.dev.vars.example apps/api/.dev.vars
+cp apps/api/.dev.vars.example apps/api/.dev.vars    # then set BETTER_AUTH_SECRET (see the API section)
 npm run dev --workspace @masareef/api      # http://localhost:8787: the web app and the API
 ```
 
@@ -89,7 +89,7 @@ npm run e2e:chromium              # one engine (also e2e:firefox, e2e:webkit)
 npm run e2e -- --project=webkit-320 --grep "home"   # any Playwright option after --
 ```
 
-Playwright ([`apps/web/e2e/playwright.config.ts`](apps/web/e2e/playwright.config.ts)) starts the API Worker with `wrangler dev --local` on `http://127.0.0.1:8790`, serving `apps/web/dist` with `RELEASE=e2e-local`, its own local database under `apps/api/.wrangler/e2e` and Wrangler's telemetry off; it needs no Cloudflare account and stops the server when the run ends. It is not part of `npm test`.
+Playwright ([`apps/web/e2e/playwright.config.ts`](apps/web/e2e/playwright.config.ts)) starts the API Worker with `wrangler dev --local` on `http://127.0.0.1:8790`, serving `apps/web/dist` with `RELEASE=e2e-local`, a `BETTER_AUTH_SECRET` generated for the run (never written to a file), `BETTER_AUTH_URL` set to that address, its own local database under `apps/api/.wrangler/e2e` and Wrangler's telemetry off; it needs no Cloudflare account and stops the server when the run ends. It is not part of `npm test`.
 
 [`apps/web/e2e/screens.ts`](apps/web/e2e/screens.ts) is the screen inventory: each screen's id, path and states (for example `loading` and `error`, produced by answering an API path in the test). **A pull request that adds or changes a screen adds its entry and its loading, empty and error states there.** For every entry, state, language (`en`, `ar`, chosen through the browser language) and project, `screens.spec.ts` checks `lang` and `dir`, runs axe with the WCAG 2.2 A and AA tags (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) and saves a full-page screenshot. `pseudo-locale.spec.ts` repeats each entry with every English text lengthened by 40%, accented and bracketed (`[Šîĝñ îñ ~~~]`), and fails on text that is clipped or spills out of its box, or that is not from the translations. `harness.spec.ts` proves the scan still fails on a planted contrast fault and an unlabelled control, and that clipped text is detected.
 
@@ -99,12 +99,19 @@ Output goes to `apps/web/e2e/output/` (ignored by git): the HTML report in `repo
 
 ```sh
 cp apps/api/.dev.vars.example apps/api/.dev.vars
+# Put a generated value in BETTER_AUTH_SECRET in .dev.vars (the Worker refuses an empty one):
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+npx --workspace @masareef/api wrangler d1 migrations apply masareef-local --local   # create the tables
 npm run dev --workspace @masareef/api
 ```
 
-This runs the Worker locally with a local D1 database and needs no Cloudflare account. Try `http://localhost:8787/api/v1/health/ready`. Code goes `routes/` to `services/` to `repositories/`; anything specific to Cloudflare stays in `src/platform.ts`. After a schema change, `npm run db:generate --workspace @masareef/api` writes the migration to `apps/api/migrations`.
+This runs the Worker locally with a local D1 database and needs no Cloudflare account. Try `http://localhost:8787/api/v1/health/ready`. Code goes `routes/` to `services/` to `repositories/`; anything specific to Cloudflare stays in `src/platform.ts`. After a schema change, `npm run db:generate --workspace @masareef/api` writes the migration to `apps/api/migrations`; the integration tests apply the migration files to their database before each test file (`src/test-support/setup.ts`), so the tests always run on the schema the migrations build.
 
-Every route needs a session unless it is listed in `apps/api/src/public-routes.ts`. Until sign-in exists (T-022) no request can have a session, so only the listed endpoints answer: the two health endpoints and `GET /api/v1/config`. A new route therefore needs either a session or a deliberate entry in that list. The order of the security layers is explained in `apps/api/src/app.ts`.
+Required configuration (the Worker refuses every request, and logs the names only, when one is missing or malformed): `RELEASE`; `BETTER_AUTH_SECRET`, at least 32 characters, generated, never a placeholder, a Worker secret when deployed; `BETTER_AUTH_URL`, the site's own origin (`https://...`, or `http://localhost:<port>` locally) with no path. `GOOGLE_CLIENT_ID` is optional. See `apps/api/.dev.vars.example`.
+
+Every route needs a session unless it is listed in `apps/api/src/public-routes.ts`. A new route therefore needs either a session or a deliberate entry in that list. The order of the security layers is explained in `apps/api/src/app.ts`.
+
+Sessions (T-022, ADR 0005): Better Auth 1.7.25 in `apps/api/src/auth/auth.ts`, with its URLs under `/api/v1/auth`, the `user`, `account`, `session` and `verification` tables in `src/repositories/schema.ts`, and passwords stored as Argon2id (m=19456 KiB, t=2, p=1) by `src/auth/password.ts`. A request proves a session with the `__Secure-better-auth.session_token` cookie (web) or `Authorization: Bearer <token>` (Android), checked against the `session` row on every request (`src/session.ts`); a tampered, expired or deleted session gets `401`. No endpoint of the library is reachable over HTTP yet: each arrives with the task that adds its protections (sign-up T-025, verification and sign-in T-026, sign-out T-027, reset T-031, Google T-034, deletion T-039), and until then a request to `/api/v1/auth/...` gets `401` without a session and `404` with one.
 
 Every route is registered with `createRouter().openapi(createRoute(...), handler)` from `apps/api/src/openapi.ts`, which validates its input (a failure is `400 validation_failed` with the field names) and puts it in the OpenAPI description. After changing a route, run `npm run openapi:generate` and commit `apps/api/openapi.json` and `packages/api-types/src/schema.ts`. A route added any other way, for example `app.get(...)`, fails the route inventory test and the generator, and the pipeline fails when either committed file is out of date.
 
