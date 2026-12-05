@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - `npm run build` also writes the Worker bundle to `apps/api/dist`. Pipeline runs on `main` are no longer cancelled by a newer push (T-019).
+- Test tools: Vitest and both coverage packages 4.1.12 to 5.1.2, with no change to tests or settings. The same tests run and coverage is the same (ADR 0010, amendment of 2026-11-27).
 - Utterance parser, dates: "last night" and "امبارح بالليل" give yesterday, and "a week ago" and "من أسبوع" give 7 days before today, without the attention mark. Near phrasings that mean another day or are not decided yet ("the night before last", "a week and a half ago", "one week ago", "من أسبوع ونص", "من الأسبوع اللي فات") stay on today, marked; a weekday without "last" or "اللي فات" is still marked (T-013a, FR-027, CR-14).
 - `GET /api/v1/config` now serves `termsVersion` and `privacyVersion` `"1"`, read from the policy documents in `packages/core`, instead of the `"0"` placeholders; the response shape is unchanged. The API now depends on `@masareef/core` (T-023, FR-039).
 
