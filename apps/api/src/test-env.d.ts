@@ -1,3 +1,4 @@
+import type { D1Migration } from 'cloudflare:test';
 import type { WorkerBindings } from './platform.js';
 
 declare global {
@@ -9,6 +10,10 @@ declare global {
       DB: D1Database;
       RELEASE: string;
       ASSETS: Fetcher;
+      BETTER_AUTH_SECRET: string;
+      BETTER_AUTH_URL: string;
+      /** The migration files, read by vitest.config.ts and applied by test-support/setup.ts. */
+      TEST_MIGRATIONS: D1Migration[];
     }
   }
 }

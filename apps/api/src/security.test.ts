@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { testBindings } from './test-support/bindings.js';
 import { createApp } from './app.js';
 import { createWorkersPlatform } from './platform.js';
 import type { WorkerBindings } from './platform.js';
@@ -87,7 +88,7 @@ function appWith(authenticate?: Authenticator, bindings: WorkerBindings = defaul
 }
 
 function defaultBindings(): WorkerBindings {
-  return { DB: env.DB, RELEASE: 'r1' };
+  return testBindings();
 }
 
 function failingDatabase(): D1Database {
@@ -211,7 +212,7 @@ describe('security headers', () => {
 
   it('every_kind_of_response_carries_them', async () => {
     const user = appWith(signedIn);
-    const failing = appWith(signedIn, { DB: failingDatabase(), RELEASE: 'r1' });
+    const failing = appWith(signedIn, testBindings({ DB: failingDatabase() }));
     const brokenAuthenticator = appWith(() => Promise.reject(new Error('session store down')));
     const cases: readonly (readonly [string, number, Response])[] = [
       ['200 public', 200, await production(LIVE)],

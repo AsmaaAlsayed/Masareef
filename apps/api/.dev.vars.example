@@ -4,6 +4,15 @@
 # Identifies the running build in logs; the commit SHA once deployed.
 RELEASE=local-development
 
+# Required. Signs session cookies and bearer tokens. Put a value you generate here; the Worker
+# refuses an empty value, anything under 32 characters, and values that look typed, not generated:
+#   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+# Deployed environments set it with `wrangler secret put BETTER_AUTH_SECRET`, never in a file.
+BETTER_AUTH_SECRET=
+
+# Required. The site's own origin, without a path or trailing slash: https, or http on localhost.
+BETTER_AUTH_URL=http://localhost:8787
+
 # Optional. Google's public OAuth web client id, served to the clients by GET /api/v1/config.
 # Leave empty until one is registered (P-05): Google sign-in is then off and /config says null.
 # When set it must have the form <digits>-<letters and digits>.apps.googleusercontent.com.

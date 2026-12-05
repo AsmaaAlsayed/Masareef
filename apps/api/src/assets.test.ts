@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testBindings } from './test-support/bindings.js';
 import { createApp } from './app.js';
 import { createWorkersPlatform } from './platform.js';
 
@@ -172,11 +173,7 @@ describe('/api is never answered by index.html', () => {
     const app = createApp(createWorkersPlatform, () => Promise.resolve({ userId: 'test-user' }));
     const response = await app.fetch(
       new Request(`${ORIGIN}/api/v1/unknown`, { headers: NAVIGATION }),
-      {
-        DB: env.DB,
-        RELEASE: 'r1',
-        ASSETS: env.ASSETS,
-      },
+      testBindings({ ASSETS: env.ASSETS }),
     );
     await expectProblem(response, 404, 'not_found', 'signed in');
   });
@@ -197,10 +194,7 @@ describe('only GET and HEAD reach the web build', () => {
 describe('without the assets binding', () => {
   it('a_page_request_is_a_404_problem', async () => {
     const app = createApp(createWorkersPlatform);
-    const response = await app.fetch(new Request(`${ORIGIN}/expenses`), {
-      DB: env.DB,
-      RELEASE: 'r1',
-    });
+    const response = await app.fetch(new Request(`${ORIGIN}/expenses`), testBindings());
     expectSecurityHeaders(response, 'no assets');
     await expectProblem(response, 404, 'not_found', 'no assets');
   });
@@ -208,11 +202,7 @@ describe('without the assets binding', () => {
   it('a_failing_assets_binding_is_a_500_problem_with_the_headers', async () => {
     const app = createApp(createWorkersPlatform);
     const broken = { fetch: () => Promise.reject(new Error('assets down')) } as unknown as Fetcher;
-    const response = await app.fetch(new Request(`${ORIGIN}/`), {
-      DB: env.DB,
-      RELEASE: 'r1',
-      ASSETS: broken,
-    });
+    const response = await app.fetch(new Request(`${ORIGIN}/`), testBindings({ ASSETS: broken }));
     expectSecurityHeaders(response, 'broken assets');
     await expectProblem(response, 500, 'internal', 'broken assets');
   });
