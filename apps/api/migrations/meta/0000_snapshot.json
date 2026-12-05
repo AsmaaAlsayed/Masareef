@@ -1,0 +1,499 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "d1bc4762-a2a7-47c6-b98e-0a19679f5454",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "account": {
+      "name": "account",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "account_provider_account_unique": {
+          "name": "account_provider_account_unique",
+          "columns": ["provider_id", "account_id"],
+          "isUnique": true
+        },
+        "account_user_id_idx": {
+          "name": "account_user_id_idx",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "account_user_id_user_id_fk": {
+          "name": "account_user_id_user_id_fk",
+          "tableFrom": "account",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "account_provider": {
+          "name": "account_provider",
+          "value": "\"account\".\"provider_id\" IN ('credential', 'google')"
+        },
+        "account_no_access_token": {
+          "name": "account_no_access_token",
+          "value": "\"account\".\"access_token\" IS NULL"
+        },
+        "account_no_refresh_token": {
+          "name": "account_no_refresh_token",
+          "value": "\"account\".\"refresh_token\" IS NULL"
+        },
+        "account_no_id_token": {
+          "name": "account_no_id_token",
+          "value": "\"account\".\"id_token\" IS NULL"
+        },
+        "account_no_scope": {
+          "name": "account_no_scope",
+          "value": "\"account\".\"scope\" IS NULL"
+        },
+        "account_no_access_token_expiry": {
+          "name": "account_no_access_token_expiry",
+          "value": "\"account\".\"access_token_expires_at\" IS NULL"
+        },
+        "account_no_refresh_token_expiry": {
+          "name": "account_no_refresh_token_expiry",
+          "value": "\"account\".\"refresh_token_expires_at\" IS NULL"
+        },
+        "account_created_at_ms": {
+          "name": "account_created_at_ms",
+          "value": "typeof(\"account\".\"created_at\") = 'integer'"
+        },
+        "account_updated_at_ms": {
+          "name": "account_updated_at_ms",
+          "value": "typeof(\"account\".\"updated_at\") = 'integer'"
+        }
+      }
+    },
+    "session": {
+      "name": "session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_token_unique": {
+          "name": "session_token_unique",
+          "columns": ["token"],
+          "isUnique": true
+        },
+        "session_expires_at_idx": {
+          "name": "session_expires_at_idx",
+          "columns": ["expires_at"],
+          "isUnique": false
+        },
+        "session_user_id_idx": {
+          "name": "session_user_id_idx",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_user_id_fk": {
+          "name": "session_user_id_user_id_fk",
+          "tableFrom": "session",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "session_no_ip_address": {
+          "name": "session_no_ip_address",
+          "value": "\"session\".\"ip_address\" IS NULL"
+        },
+        "session_no_user_agent": {
+          "name": "session_no_user_agent",
+          "value": "\"session\".\"user_agent\" IS NULL"
+        },
+        "session_expires_at_ms": {
+          "name": "session_expires_at_ms",
+          "value": "typeof(\"session\".\"expires_at\") = 'integer'"
+        },
+        "session_created_at_ms": {
+          "name": "session_created_at_ms",
+          "value": "typeof(\"session\".\"created_at\") = 'integer'"
+        },
+        "session_updated_at_ms": {
+          "name": "session_updated_at_ms",
+          "value": "typeof(\"session\".\"updated_at\") = 'integer'"
+        }
+      }
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "terms_accepted_at": {
+          "name": "terms_accepted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "default_currency": {
+          "name": "default_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'EGP'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "user_email_unique": {
+          "name": "user_email_unique",
+          "columns": ["email"],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "user_email_lower_case": {
+          "name": "user_email_lower_case",
+          "value": "\"user\".\"email\" = lower(\"user\".\"email\")"
+        },
+        "user_email_verified_boolean": {
+          "name": "user_email_verified_boolean",
+          "value": "\"user\".\"email_verified\" IN (0, 1)"
+        },
+        "user_name_empty": {
+          "name": "user_name_empty",
+          "value": "\"user\".\"name\" = ''"
+        },
+        "user_image_null": {
+          "name": "user_image_null",
+          "value": "\"user\".\"image\" IS NULL"
+        },
+        "user_language": {
+          "name": "user_language",
+          "value": "\"user\".\"language\" IN ('en', 'ar')"
+        },
+        "user_default_currency": {
+          "name": "user_default_currency",
+          "value": "\"user\".\"default_currency\" IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'GBP', 'KWD')"
+        },
+        "user_terms_accepted_at_ms": {
+          "name": "user_terms_accepted_at_ms",
+          "value": "typeof(\"user\".\"terms_accepted_at\") = 'integer'"
+        },
+        "user_created_at_ms": {
+          "name": "user_created_at_ms",
+          "value": "typeof(\"user\".\"created_at\") = 'integer'"
+        },
+        "user_updated_at_ms": {
+          "name": "user_updated_at_ms",
+          "value": "typeof(\"user\".\"updated_at\") = 'integer'"
+        }
+      }
+    },
+    "verification": {
+      "name": "verification",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "verification_identifier_idx": {
+          "name": "verification_identifier_idx",
+          "columns": ["identifier"],
+          "isUnique": false
+        },
+        "verification_expires_at_idx": {
+          "name": "verification_expires_at_idx",
+          "columns": ["expires_at"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "verification_expires_at_ms": {
+          "name": "verification_expires_at_ms",
+          "value": "typeof(\"verification\".\"expires_at\") = 'integer'"
+        },
+        "verification_created_at_ms": {
+          "name": "verification_created_at_ms",
+          "value": "typeof(\"verification\".\"created_at\") = 'integer'"
+        },
+        "verification_updated_at_ms": {
+          "name": "verification_updated_at_ms",
+          "value": "typeof(\"verification\".\"updated_at\") = 'integer'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

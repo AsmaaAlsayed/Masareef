@@ -9,6 +9,10 @@ export interface WorkerBindings {
   DB?: D1Database;
   RELEASE?: string;
   GOOGLE_CLIENT_ID?: string;
+  /** A Worker secret (architecture, "Secrets"); checked by loadConfig, never logged. */
+  BETTER_AUTH_SECRET?: string;
+  /** The site's own origin, for links in emails and the trusted origin of authentication. */
+  BETTER_AUTH_URL?: string;
   /** The web build (Workers Static Assets). Absent in tests that exercise the API alone. */
   ASSETS?: Fetcher;
 }
@@ -61,6 +65,8 @@ export function createWorkersPlatform(
       DB: bindings.DB,
       RELEASE: bindings.RELEASE,
       GOOGLE_CLIENT_ID: bindings.GOOGLE_CLIENT_ID,
+      BETTER_AUTH_SECRET: bindings.BETTER_AUTH_SECRET,
+      BETTER_AUTH_URL: bindings.BETTER_AUTH_URL,
     },
     database() {
       if (!bindings.DB) throw new Error('The DB binding is not configured');

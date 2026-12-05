@@ -5,6 +5,7 @@
  *
  * The web build must exist (`npm run build`): this configuration builds nothing.
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
@@ -61,6 +62,10 @@ export default defineConfig({
       '--local',
       `--ip 127.0.0.1 --port ${PORT}`,
       `--var RELEASE:${E2E_RELEASE}`,
+      // Test-only authentication settings: a secret generated for this run (never written to a
+      // file) and the server's own origin.
+      `--var BETTER_AUTH_SECRET:${randomBytes(32).toString('base64url')}`,
+      `--var BETTER_AUTH_URL:${BASE_URL}`,
       // Its own local database, apart from the one `npm run dev` uses.
       '--persist-to .wrangler/e2e',
       '--show-interactive-dev-session=false',

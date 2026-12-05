@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { authBindings, testBindings } from './test-support/bindings.js';
 import { createApp } from './app.js';
 import { createWorkersPlatform } from './platform.js';
 import type { Deadline, WorkerBindings } from './platform.js';
@@ -136,13 +137,13 @@ describe('health', () => {
 
   it('ready_cancels_its_deadline_after_the_database_answers', async () => {
     const clock = new ManualClock();
-    const response = await appWith({ DB: env.DB, RELEASE: 'r1' }, clock).fetch(READY);
+    const response = await appWith(testBindings(), clock).fetch(READY);
     expect(response.status).toBe(200);
     expect(clock.cancelled).toBe(1);
   });
 
   it('ready_returns_503_when_database_fails', async () => {
-    const response = await appWith({ DB: failingDatabase(), RELEASE: 'r1' }).fetch(READY);
+    const response = await appWith(testBindings({ DB: failingDatabase() })).fetch(READY);
     const text = await response.clone().text();
     await expectProblem(response, 503, 'not_ready');
     expect(text).not.toContain('table_that_does_not_exist');
@@ -156,7 +157,7 @@ describe('health', () => {
 
   it('ready_returns_503_when_database_hangs_for_2_seconds', async () => {
     const clock = new ManualClock();
-    const { fetch } = appWith({ DB: hangingDatabase(), RELEASE: 'r1' }, clock);
+    const { fetch } = appWith(testBindings({ DB: hangingDatabase() }), clock);
     let settled = false;
     const pending = fetch(READY).then((response) => {
       settled = true;
@@ -184,7 +185,7 @@ describe('platform adapter', () => {
 
 describe('request id', () => {
   it('every_response_has_request_id', async () => {
-    const { fetch } = appWith({ DB: failingDatabase(), RELEASE: 'r1' });
+    const { fetch } = appWith(testBindings({ DB: failingDatabase() }));
     const responses = [
       await get(LIVE),
       await get(READY),
@@ -208,7 +209,7 @@ describe('request id', () => {
 
 describe('errors', () => {
   it('unhandled_error_returns_problem_json_without_stack', async () => {
-    const response = await appWith({ DB: env.DB, RELEASE: 'r1' }).fetch(THROWS);
+    const response = await appWith(testBindings()).fetch(THROWS);
     const text = await response.clone().text();
     const body = await expectProblem(response, 500, 'internal');
 
@@ -229,7 +230,7 @@ describe('errors', () => {
   });
 
   it('survives_a_thrown_value_that_is_not_an_error', async () => {
-    const { app, fetch } = appWith({ DB: env.DB, RELEASE: 'r1' });
+    const { app, fetch } = appWith(testBindings());
     app.get('/api/v1/test-throw-string', () => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case under test
       throw EMAIL;
@@ -243,7 +244,7 @@ describe('errors', () => {
   it('unknown_api_route_returns_problem_json', async () => {
     const path = `/api/v1/users/${EMAIL}?note=lunch`;
     await expectProblem(await get(path), 401, 'unauthenticated');
-    await expectProblem(await appWith({ DB: env.DB, RELEASE: 'r1' }).fetch(path), 404, 'not_found');
+    await expectProblem(await appWith(testBindings()).fetch(path), 404, 'not_found');
     expect(logLines()).toHaveLength(2);
     expect(JSON.parse(logLines()[1] ?? '{}')).toMatchObject({
       route: 'unmatched',
@@ -256,11 +257,11 @@ describe('errors', () => {
 
   it('wrong_method_on_a_known_path_returns_problem_json', async () => {
     await expectProblem(await get(LIVE, { method: 'POST' }), 401, 'unauthenticated');
-    const { app } = appWith({ DB: env.DB, RELEASE: 'r1' });
-    const signedIn = await app.fetch(new Request(`${ORIGIN}${LIVE}`, { method: 'POST' }), {
-      DB: env.DB,
-      RELEASE: 'r1',
-    });
+    const { app } = appWith(testBindings());
+    const signedIn = await app.fetch(
+      new Request(`${ORIGIN}${LIVE}`, { method: 'POST' }),
+      testBindings(),
+    );
     await expectProblem(signedIn, 404, 'not_found');
   });
 
@@ -272,15 +273,11 @@ describe('errors', () => {
   });
 
   it('a_page_request_without_a_web_build_returns_problem_json', async () => {
-    await expectProblem(
-      await appWith({ DB: env.DB, RELEASE: 'r1' }).fetch('/not-api'),
-      404,
-      'not_found',
-    );
+    await expectProblem(await appWith(testBindings()).fetch('/not-api'), 404, 'not_found');
   });
 
   it('missing_variable_refuses_the_request_and_logs_the_name_only', async () => {
-    const response = await appWith({ DB: env.DB }).fetch(LIVE);
+    const response = await appWith({ ...authBindings(), DB: env.DB }).fetch(LIVE);
     const text = await response.clone().text();
     await expectProblem(response, 500, 'internal');
     expect(text).not.toContain('RELEASE');
@@ -295,7 +292,7 @@ describe('errors', () => {
 
 describe('response headers', () => {
   it('api_responses_are_no_store', async () => {
-    const { fetch } = appWith({ DB: failingDatabase(), RELEASE: 'r1' });
+    const { fetch } = appWith(testBindings({ DB: failingDatabase() }));
     const responses = [
       await get(LIVE),
       await get(READY),
