@@ -24,9 +24,10 @@ npm ci
 | `npm run openapi:generate` | Rewrites `apps/api/openapi.json` and `packages/api-types/src/schema.ts` from the routes           |
 | `npm run typecheck`        | TypeScript in strict mode, no output                                                              |
 | `npm test`                 | Unit tests with coverage; fails under 80% line coverage                                           |
-| `npm run build`            | Builds every workspace that has a `build` script                                                  |
+| `npm run build`            | Builds every workspace that has a `build` script, then the Worker bundle (`apps/api/dist`)        |
 | `npm run test:integration` | API tests in the Workers runtime with a local D1 database, with coverage (fails under 80% lines)  |
 | `npm run e2e`              | End-to-end, axe and pseudo-locale tests on the local stack (needs `npm run build`; see below)     |
+| `npm run smoke:local`      | The deploy smoke test on the built Worker, locally (needs `npm run build` and Chromium)           |
 | `npm run audit`            | `npm audit --audit-level=high`                                                                    |
 | `npm run voice:validate`   | Validates the voice test-set manifests                                                            |
 | `npm run voice:score`      | Writes the parser-only score on typed transcripts                                                 |
@@ -51,6 +52,8 @@ packages/    shared packages
 poc/
   voice/     voice proof of concept: the test-set manifests, their validator, and the
              parser-only score on typed transcripts (see poc/voice/README.md)
+infra/       the deployed configuration (wrangler.jsonc), the bootstrap, deploy and smoke
+             test scripts, and the operator's steps (README.md)
 docs/        vision, requirements, architecture, plan and decision records
 .github/     pipeline and pull-request template
 ```
@@ -128,7 +131,9 @@ Fails, naming each problem, when either document lacks an English or an Arabic t
 
 ## Pipeline
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on `main`: install from the lockfile, lint, format check and the OpenAPI drift check, type check, unit tests with coverage, build, integration tests, end-to-end tests (Playwright and axe, report and screenshots uploaded), security (gitleaks, Semgrep, `npm audit`, osv-scanner), then upload of the build output named after the commit SHA. Any failing stage stops the run.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on `main`: install from the lockfile, lint, format check and the OpenAPI drift check, type check, unit tests with coverage, build, integration tests, end-to-end tests (Playwright and axe, report and screenshots uploaded), the smoke test on the built Worker in local mode, security (gitleaks, Semgrep, `npm audit`, osv-scanner), then upload of the build output named after the commit SHA. Any failing stage stops the run.
+
+On `main`, the same run then deploys to staging: the `deploy-staging` job downloads the build the pipeline stored, applies pending migrations, deploys without building, and runs the smoke test on the public address. It runs only after every stage passed, never for a pull request, and fails with the name of each missing setting until the operator has followed [`infra/README.md`](infra/README.md).
 
 Dependency updates are raised by Renovate ([`renovate.json`](renovate.json)). A dependency deliberately held below its latest version needs a decision record in `docs/adr/` and an entry in `.software-house/deps-allow.json`.
 

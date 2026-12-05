@@ -17,6 +17,7 @@ export default defineConfig({
       'apps/web/e2e/**/*.test.ts',
       'poc/*/src/**/*.test.ts',
       'scripts/**/*.test.js',
+      'infra/**/*.test.js',
     ],
     // apps/api runs in the Workers runtime with its own configuration, coverage provider and
     // 80% threshold: `npm run test:integration` (see apps/api/vitest.config.ts).
