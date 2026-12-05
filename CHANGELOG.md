@@ -62,3 +62,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 
 - Development tools upgraded for three advisories: cross-spawn 7.0.6 to 7.1.2 (GHSA-ghv9-86vm-4v8m, Critical; GHSA-m6qr-m48x-3xhh, High) and ws 8.21.0 to 8.23.1 (GHSA-37g9-w4hg-h9qr, High), with wrangler 4.165.0 to 4.171.0 and `@cloudflare/vitest-plugin` 1.8.5 to 1.10.3, which pin ws. No package that ships with the app was affected (NFR-020).
+- minimatch 11.0.9 to 11.0.10, used by the linters, for GHSA-3924-r96c-gp9w (Low), which osv-scanner fails on. No package that ships with the app was affected (NFR-020).
