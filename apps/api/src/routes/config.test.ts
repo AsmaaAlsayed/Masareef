@@ -1,6 +1,7 @@
 import { POLICY_VERSIONS as DOCUMENT_VERSIONS } from '@masareef/core';
-import { env, exports } from 'cloudflare:workers';
+import { exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testBindings } from '../test-support/bindings.js';
 import { createApp } from '../app.js';
 import { createWorkersPlatform } from '../platform.js';
 import type { WorkerBindings } from '../platform.js';
@@ -41,13 +42,14 @@ function fetchWith(
 
 describe('GET /api/v1/config', () => {
   it('config_returns_public_values_only', async () => {
-    const response = await fetchWith({
-      DB: env.DB,
-      RELEASE: 'abc123',
-      GOOGLE_CLIENT_ID: CLIENT_ID,
-      BETTER_AUTH_SECRET: PRIVATE_MARKER,
-      HMAC_KEY: PRIVATE_MARKER,
-    });
+    const response = await fetchWith(
+      testBindings({
+        RELEASE: 'abc123',
+        GOOGLE_CLIENT_ID: CLIENT_ID,
+        BETTER_AUTH_SECRET: PRIVATE_MARKER,
+        HMAC_KEY: PRIVATE_MARKER,
+      }),
+    );
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toMatch(/^application\/json/);
     const text = await response.clone().text();
@@ -80,16 +82,12 @@ describe('GET /api/v1/config', () => {
   });
 
   it('an_empty_google_client_id_counts_as_not_configured', async () => {
-    const response = await fetchWith({ DB: env.DB, RELEASE: 'r1', GOOGLE_CLIENT_ID: '  ' });
+    const response = await fetchWith(testBindings({ GOOGLE_CLIENT_ID: '  ' }));
     expect(await response.json()).toMatchObject({ googleClientId: null });
   });
 
   it('a_value_that_is_not_a_google_client_id_refuses_the_request_and_names_the_variable', async () => {
-    const response = await fetchWith({
-      DB: env.DB,
-      RELEASE: 'r1',
-      GOOGLE_CLIENT_ID: PRIVATE_MARKER,
-    });
+    const response = await fetchWith(testBindings({ GOOGLE_CLIENT_ID: PRIVATE_MARKER }));
     const text = await response.text();
     expect(response.status).toBe(500);
     expect(text).not.toContain(PRIVATE_MARKER);
@@ -104,7 +102,7 @@ describe('GET /api/v1/config', () => {
 
   it('answers_without_a_session_and_without_asking_the_authenticator', async () => {
     const authenticate = vi.fn<Authenticator>(() => Promise.reject(new Error('down')));
-    const response = await fetchWith({ DB: env.DB, RELEASE: 'r1' }, authenticate);
+    const response = await fetchWith(testBindings(), authenticate);
     expect(response.status).toBe(200);
     expect(authenticate).not.toHaveBeenCalled();
   });

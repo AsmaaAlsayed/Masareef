@@ -1,6 +1,12 @@
-import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { randomBytes } from 'node:crypto';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+
+// The schema the tests run on is the one the migration files build, applied by src/test-support/setup.ts.
+const migrations = await readD1Migrations(
+  fileURLToPath(new URL('./migrations', import.meta.url).href),
+);
 
 // Runs inside workerd with a local D1 database, so it is separate from the root configuration:
 // the Workers runtime does not support V8 coverage, and a Vitest run has one coverage provider.
@@ -9,7 +15,13 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.jsonc' },
       miniflare: {
-        bindings: { RELEASE: 'test-release' },
+        bindings: {
+          RELEASE: 'test-release',
+          // Test-only values: the secret is generated for each run, so none is ever committed.
+          BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
+          BETTER_AUTH_URL: 'https://api.example.test',
+          TEST_MIGRATIONS: migrations,
+        },
         // A small stand-in for apps/web/dist, so these tests do not depend on the web build.
         // The other asset settings (binding, run_worker_first, fallback) come from wrangler.jsonc.
         assets: { directory: './test-assets' },
@@ -27,10 +39,11 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts'],
+    setupFiles: ['src/test-support/setup.ts'],
     coverage: {
       provider: 'istanbul',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/test-support/**'],
       reporter: ['text', 'json-summary', 'lcov'],
       reportsDirectory: 'coverage',
       thresholds: {

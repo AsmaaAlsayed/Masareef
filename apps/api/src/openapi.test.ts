@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { env } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { testBindings } from './test-support/bindings.js';
 import { createApp } from './app.js';
 import {
   assertRouteInventory,
@@ -194,8 +194,7 @@ describe('validation failures', () => {
       (c) => c.json({ limit: c.req.valid('query').limit }, 200),
     );
     app.route('/api/v1/test', router);
-    return (path: string) =>
-      app.fetch(new Request(`${ORIGIN}${path}`), { DB: env.DB, RELEASE: 'r1' });
+    return (path: string) => app.fetch(new Request(`${ORIGIN}${path}`), testBindings());
   }
 
   it('invalid_input_returns_400_validation_failed_problem_json', async () => {
