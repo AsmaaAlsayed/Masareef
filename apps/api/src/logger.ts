@@ -17,6 +17,8 @@ export interface LogFields {
   error_code?: string | undefined;
   stack?: string | undefined;
   missing_variables?: readonly string[] | undefined;
+  /** The HTTP status an outside service answered with, e.g. Resend's for a failed email (T-024). */
+  provider_status?: number | undefined;
 }
 
 export const ANDROID_CLIENT = /^android\/\d{1,5}(?:\.\d{1,5}){0,3}$/;
@@ -40,6 +42,12 @@ function stackFrames(value: unknown): string | undefined {
   return frames.length > 0 ? frames.join('\n') : undefined;
 }
 
+function httpStatus(value: unknown): unknown {
+  return Number.isInteger(value) && (value as number) >= 100 && (value as number) <= 599
+    ? value
+    : undefined;
+}
+
 const ALLOWED_FIELDS: Record<keyof LogFields, (value: unknown) => unknown> = {
   ts: matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
   level: matching(/^(?:info|error)$/),
@@ -47,10 +55,7 @@ const ALLOWED_FIELDS: Record<keyof LogFields, (value: unknown) => unknown> = {
   method: (value) => (typeof value === 'string' && METHODS.has(value) ? value : undefined),
   // `static`: a page or file of the web build, whose path is not logged (T-017).
   route: matching(/^(?:unmatched|static|\/[\w\-./:*]*)$/),
-  status: (value) =>
-    Number.isInteger(value) && (value as number) >= 100 && (value as number) <= 599
-      ? value
-      : undefined,
+  status: httpStatus,
   duration_ms: (value) =>
     typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined,
   release: matching(/^[\w.-]{1,64}$/),
@@ -64,6 +69,7 @@ const ALLOWED_FIELDS: Record<keyof LogFields, (value: unknown) => unknown> = {
     Array.isArray(value) && value.every((name: string) => VARIABLE_NAMES.has(name))
       ? value
       : undefined,
+  provider_status: httpStatus,
 };
 
 export type Logger = (fields: LogFields) => void;

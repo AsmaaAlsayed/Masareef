@@ -12,6 +12,7 @@ declare global {
       ASSETS: Fetcher;
       BETTER_AUTH_SECRET: string;
       BETTER_AUTH_URL: string;
+      EMAIL_CAPTURE: string;
       /** The migration files, read by vitest.config.ts and applied by test-support/setup.ts. */
       TEST_MIGRATIONS: D1Migration[];
     }

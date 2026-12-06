@@ -9,9 +9,15 @@ export function authBindings(): Pick<WorkerBindings, 'BETTER_AUTH_SECRET' | 'BET
   return { BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET, BETTER_AUTH_URL: env.BETTER_AUTH_URL };
 }
 
-/** The bindings of a correctly configured Worker on the local test database. */
+/** The bindings of a correctly configured Worker on the local test database; emails are captured. */
 export function testBindings(
   overrides: WorkerBindings & Record<string, unknown> = {},
 ): WorkerBindings & Record<string, unknown> {
-  return { DB: env.DB, RELEASE: 'r1', ...authBindings(), ...overrides };
+  return {
+    DB: env.DB,
+    RELEASE: 'r1',
+    ...authBindings(),
+    EMAIL_CAPTURE: env.EMAIL_CAPTURE,
+    ...overrides,
+  };
 }

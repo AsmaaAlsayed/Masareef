@@ -20,6 +20,8 @@ export default defineConfig({
           // Test-only values: the secret is generated for each run, so none is ever committed.
           BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
           BETTER_AUTH_URL: 'https://api.example.test',
+          // Emails are kept in memory, never sent (T-024); accepted only for a local or .test site.
+          EMAIL_CAPTURE: 'true',
           TEST_MIGRATIONS: migrations,
         },
         // A small stand-in for apps/web/dist, so these tests do not depend on the web build.

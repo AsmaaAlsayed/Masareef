@@ -17,3 +17,19 @@ BETTER_AUTH_URL=http://localhost:8787
 # Leave empty until one is registered (P-05): Google sign-in is then off and /config says null.
 # When set it must have the form <digits>-<letters and digits>.apps.googleusercontent.com.
 GOOGLE_CLIENT_ID=
+
+# Email (T-024). Pick one of the two set-ups below, or neither: with neither, every email send fails
+# as `not_configured` and is logged (the request itself still succeeds).
+#
+# Local development: emails are kept in memory and never sent. Accepted only when BETTER_AUTH_URL
+# is localhost, 127.0.0.1, [::1] or a name under .test or .localhost; anywhere else the Worker
+# refuses every request. The only accepted value is `true`.
+EMAIL_CAPTURE=true
+#
+# Real delivery through Resend (needs prerequisite P-06). Set both, and empty EMAIL_CAPTURE.
+# RESEND_API_KEY: a Resend API key (starts with `re_`); deployed environments set it with
+# `wrangler secret put RESEND_API_KEY`, never in a file. Never logged.
+RESEND_API_KEY=
+# EMAIL_FROM: a plain address on the domain verified with Resend, e.g. no-reply@mail.<domain>
+# (no display name).
+EMAIL_FROM=

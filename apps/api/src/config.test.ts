@@ -62,6 +62,7 @@ describe('loadConfig', () => {
       release: 'r1',
       googleClientId: null,
       auth: { secret: SECRET, baseURL: BASE_URL },
+      email: { kind: 'none' },
     });
   });
 
@@ -173,5 +174,111 @@ describe('BETTER_AUTH_URL', () => {
     42,
   ])('refuses_%j', (value) => {
     expect(failure(complete({ BETTER_AUTH_URL: value })).variables).toEqual(['BETTER_AUTH_URL']);
+  });
+});
+
+/** Made at run time, so no key-shaped value is ever committed. */
+function generatedResendKey(): string {
+  return `re_${crypto.randomUUID().replaceAll('-', '')}`;
+}
+
+const SENDER = 'no-reply@mail.masareef.example.test';
+
+describe('email sender configuration (T-024)', () => {
+  it('no_email_variables_select_no_sender_and_are_not_required', () => {
+    expect(loadConfig(complete()).email).toEqual({ kind: 'none' });
+    expect(
+      loadConfig(complete({ RESEND_API_KEY: '', EMAIL_FROM: ' ', EMAIL_CAPTURE: '' })).email,
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('a_resend_key_and_a_sender_address_select_resend', () => {
+    const key = generatedResendKey();
+    expect(loadConfig(complete({ RESEND_API_KEY: key, EMAIL_FROM: SENDER })).email).toEqual({
+      kind: 'resend',
+      apiKey: key,
+      from: SENDER,
+    });
+  });
+
+  it('a_key_without_a_sender_address_names_email_from', () => {
+    const error = failure(complete({ RESEND_API_KEY: generatedResendKey() }));
+    expect(error.variables).toEqual(['EMAIL_FROM']);
+  });
+
+  it('a_sender_address_without_a_key_names_resend_api_key', () => {
+    expect(failure(complete({ EMAIL_FROM: SENDER })).variables).toEqual(['RESEND_API_KEY']);
+  });
+
+  it.each([
+    ['no re_ prefix', () => crypto.randomUUID()],
+    ['whitespace inside', () => `${generatedResendKey()} ${generatedResendKey()}`],
+    ['the documented placeholder', () => 're_xxxxxxxxx'],
+    ['only the prefix', () => 're_'],
+    ['too short', () => 're_abc'],
+    ['a number', () => 42],
+  ])('refuses_a_resend_key_with_%s_without_quoting_it', (_label, make) => {
+    const value = make();
+    const error = failure(complete({ RESEND_API_KEY: value, EMAIL_FROM: SENDER }));
+    expect(error.variables).toEqual(['RESEND_API_KEY']);
+    expect(error.message).not.toContain(String(value));
+  });
+
+  it.each([
+    'no-reply',
+    'no-reply@localhost',
+    'Masareef <no-reply@mail.example.test>',
+    'no reply@mail.example.test',
+    'no-reply@mail.example.test, other@mail.example.test',
+    'no-reply@-mail.example.test',
+    '@mail.example.test',
+    42,
+  ])('refuses_sender_address_%j', (value) => {
+    const error = failure(complete({ RESEND_API_KEY: generatedResendKey(), EMAIL_FROM: value }));
+    expect(error.variables).toEqual(['EMAIL_FROM']);
+  });
+
+  it.each(['https://api.example.test', 'http://localhost:8787', 'http://127.0.0.1:8790'])(
+    'email_capture_is_accepted_for_the_local_or_test_site_%s',
+    (site) => {
+      expect(loadConfig(complete({ BETTER_AUTH_URL: site, EMAIL_CAPTURE: 'true' })).email).toEqual({
+        kind: 'capture',
+      });
+    },
+  );
+
+  it.each(['https://staging.masareef.example.com', 'https://masareef.example'])(
+    'email_capture_on_a_public_site_%s_is_a_configuration_error',
+    (site) => {
+      const error = failure(complete({ BETTER_AUTH_URL: site, EMAIL_CAPTURE: 'true' }));
+      expect(error.variables).toEqual(['EMAIL_CAPTURE']);
+    },
+  );
+
+  it.each(['yes', '1', 'TRUE', 'false', 42])('email_capture_value_%j_is_refused', (value) => {
+    expect(failure(complete({ EMAIL_CAPTURE: value })).variables).toEqual(['EMAIL_CAPTURE']);
+  });
+
+  it.each([undefined, 'not a url'])(
+    'email_capture_with_site_origin_%j_is_refused_as_well',
+    (site) => {
+      const error = failure(complete({ BETTER_AUTH_URL: site, EMAIL_CAPTURE: 'true' }));
+      expect(error.variables).toEqual(['BETTER_AUTH_URL', 'EMAIL_CAPTURE']);
+    },
+  );
+
+  it('email_capture_together_with_resend_is_refused', () => {
+    const error = failure(
+      complete({ EMAIL_CAPTURE: 'true', RESEND_API_KEY: generatedResendKey(), EMAIL_FROM: SENDER }),
+    );
+    expect(error.variables).toEqual(['EMAIL_CAPTURE']);
+  });
+
+  it('the_resend_key_never_appears_in_the_error', () => {
+    const key = generatedResendKey();
+    const error = failure(complete({ RESEND_API_KEY: key, EMAIL_FROM: 'bad', RELEASE: '' }));
+    expect(error.variables).toEqual(['RELEASE', 'EMAIL_FROM']);
+    expect(JSON.stringify(error)).not.toContain(key);
+    expect(error.message).not.toContain(key);
   });
 });
