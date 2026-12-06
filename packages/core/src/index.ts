@@ -9,8 +9,9 @@ export {
 } from './currencies.js';
 export type { Currency, CurrencyCode } from './currencies.js';
 export { toWesternDigits } from './digits.js';
-export { checkTranslations, TRANSLATIONS } from './i18n/index.js';
+export { checkTranslations, EMAIL_TRANSLATIONS, TRANSLATIONS } from './i18n/index.js';
 export type {
+  EmailTranslation,
   EnglishTranslation,
   Translation,
   TranslationProblem,
