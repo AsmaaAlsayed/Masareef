@@ -13,6 +13,12 @@ export interface WorkerBindings {
   BETTER_AUTH_SECRET?: string;
   /** The site's own origin, for links in emails and the trusted origin of authentication. */
   BETTER_AUTH_URL?: string;
+  /** A Worker secret, optional until Resend is set up (P-06); checked by loadConfig, never logged. */
+  RESEND_API_KEY?: string;
+  /** The address emails are sent from, on the domain verified with Resend. */
+  EMAIL_FROM?: string;
+  /** `true` only in tests and local development: emails are kept in memory, not sent. */
+  EMAIL_CAPTURE?: string;
   /** The web build (Workers Static Assets). Absent in tests that exercise the API alone. */
   ASSETS?: Fetcher;
 }
@@ -22,6 +28,9 @@ export interface Deadline {
   cancel(): void;
 }
 
+/** An HTTPS request to an outside service (Resend; later Google's keys, Have I Been Pwned). */
+export type OutboundFetch = (url: string, init: RequestInit) => Promise<Response>;
+
 export interface Platform {
   /** Raw configuration values by name, validated by loadConfig. */
   readonly configuration: Readonly<Record<string, unknown>>;
@@ -29,6 +38,8 @@ export interface Platform {
   now(): number;
   newRequestId(): string;
   startDeadline(milliseconds: number): Deadline;
+  /** Every call is given a deadline by its caller (architecture C5: 3 seconds, "Interfaces"). */
+  readonly fetch: OutboundFetch;
   readonly writeLog: (line: string) => void;
   /**
    * Answers a page or file request from the web build, falling back to index.html for client-side
@@ -67,6 +78,9 @@ export function createWorkersPlatform(
       GOOGLE_CLIENT_ID: bindings.GOOGLE_CLIENT_ID,
       BETTER_AUTH_SECRET: bindings.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: bindings.BETTER_AUTH_URL,
+      RESEND_API_KEY: bindings.RESEND_API_KEY,
+      EMAIL_FROM: bindings.EMAIL_FROM,
+      EMAIL_CAPTURE: bindings.EMAIL_CAPTURE,
     },
     database() {
       if (!bindings.DB) throw new Error('The DB binding is not configured');
@@ -75,6 +89,7 @@ export function createWorkersPlatform(
     now: () => Date.now(),
     newRequestId: () => crypto.randomUUID(),
     startDeadline: overrides.startDeadline ?? startTimerDeadline,
+    fetch: (url, init) => fetch(url, init),
     writeLog: (line) => console.log(line),
     serveStatic: bindings.ASSETS ? serveFrom(bindings.ASSETS) : undefined,
   };

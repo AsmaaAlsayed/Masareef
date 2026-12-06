@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authBindings, testBindings } from './test-support/bindings.js';
 import { createApp } from './app.js';
 import { createWorkersPlatform } from './platform.js';
-import type { Deadline, WorkerBindings } from './platform.js';
+import type { WorkerBindings } from './platform.js';
+import { ManualClock } from './test-support/manual-clock.js';
 
 const ORIGIN = 'https://api.example.test';
 const LIVE = '/api/v1/health/live';
@@ -18,38 +19,6 @@ interface Problem {
   status: number;
   code: string;
   request_id: string;
-}
-
-/** A clock the test advances by hand, so the 2-second limit is exercised without waiting. */
-class ManualClock {
-  private time = 0;
-  private readonly waiting = new Set<{ at: number; fire: () => void }>();
-  cancelled = 0;
-
-  startDeadline(milliseconds: number): Deadline {
-    const entry = { at: this.time + milliseconds, fire: () => undefined as void };
-    const expired = new Promise<void>((resolve) => {
-      entry.fire = resolve;
-    });
-    this.waiting.add(entry);
-    return {
-      expired,
-      cancel: () => {
-        this.cancelled += 1;
-        this.waiting.delete(entry);
-      },
-    };
-  }
-
-  advance(milliseconds: number): void {
-    this.time += milliseconds;
-    for (const entry of this.waiting) {
-      if (entry.at <= this.time) {
-        this.waiting.delete(entry);
-        entry.fire();
-      }
-    }
-  }
 }
 
 const logSpy = vi.spyOn(console, 'log');
@@ -180,6 +149,28 @@ describe('platform adapter', () => {
     const deadline = createWorkersPlatform({}).startDeadline(1);
     await expect(deadline.expired).resolves.toBeUndefined();
     deadline.cancel();
+  });
+
+  it('passes_the_email_variables_to_configuration', () => {
+    const variables = { RESEND_API_KEY: 'k', EMAIL_FROM: 'f', EMAIL_CAPTURE: 'c' };
+    expect(createWorkersPlatform(variables).configuration).toMatchObject(variables);
+  });
+
+  it('outbound_fetch_uses_the_runtime_fetch', async () => {
+    const runtimeFetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('ok', { status: 200 }));
+    try {
+      const response = await createWorkersPlatform({}).fetch('https://outbound.example.test/', {
+        method: 'POST',
+      });
+      expect(response.status).toBe(200);
+      expect(runtimeFetch).toHaveBeenCalledWith('https://outbound.example.test/', {
+        method: 'POST',
+      });
+    } finally {
+      runtimeFetch.mockRestore();
+    }
   });
 });
 

@@ -44,7 +44,8 @@ describe('logger', () => {
       release: 'abc123',
       client: 'android/1.2.3',
       error_code: 'internal',
-      missing_variables: ['RELEASE'],
+      missing_variables: ['RELEASE', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_CAPTURE'],
+      provider_status: 422,
     };
     expect(logged(fields).entry).toEqual(fields);
   });
@@ -66,6 +67,10 @@ describe('logger', () => {
     ['missing_variables', [EMAIL]],
     ['missing_variables', EMAIL],
     ['stack', 42],
+    ['provider_status', EMAIL],
+    ['provider_status', 99],
+    ['provider_status', 600],
+    ['provider_status', 422.5],
   ])('drops_allowed_field_%s_with_unsafe_value_%j', (field, value) => {
     expect(logged({ [field]: value }).entry).toEqual({});
   });
