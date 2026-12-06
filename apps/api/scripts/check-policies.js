@@ -8,6 +8,7 @@
 // `npm run release:check-policies` (from the repository root). Run through tsx, which loads the
 // TypeScript sources.
 import console from 'node:console';
+import { randomBytes } from 'node:crypto';
 import process from 'node:process';
 import { checkPolicies, POLICY_LIBRARY, policyReleaseReport } from '@masareef/core';
 import { createApp } from '../src/app.ts';
@@ -20,8 +21,14 @@ async function servedVersions() {
     // The request log line is not part of this report.
     writeLog: () => undefined,
   }));
-  // `/config` needs neither the database nor any secret; these only satisfy the start-up check.
-  const bindings = { DB: {}, RELEASE: 'release-check' };
+  // `/config` needs neither the database nor any secret; these only satisfy the start-up check,
+  // with a secret made for this run and never used for anything.
+  const bindings = {
+    DB: {},
+    RELEASE: 'release-check',
+    BETTER_AUTH_SECRET: randomBytes(32).toString('base64url'),
+    BETTER_AUTH_URL: 'https://release-check.invalid',
+  };
   const response = await app.request(
     'https://release-check.invalid/api/v1/config',
     undefined,
