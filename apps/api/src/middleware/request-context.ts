@@ -4,7 +4,7 @@ import { loadConfig } from '../config.js';
 import { isApiPath, unexpectedError } from '../http.js';
 import type { AppEnv } from '../http.js';
 import { ANDROID_CLIENT, createLogger } from '../logger.js';
-import type { Platform, WorkerBindings } from '../platform.js';
+import type { BackgroundTasks, PlatformFactory } from '../platform.js';
 
 /** The registered template, never the raw path, which could hold personal data. */
 function routeTemplate(c: Context<AppEnv>): string {
@@ -18,11 +18,18 @@ function clientName(c: Context<AppEnv>): string {
   return header !== undefined && ANDROID_CLIENT.test(header) ? header : 'web';
 }
 
-export function requestContext(
-  createPlatform: (bindings: WorkerBindings) => Platform,
-): MiddlewareHandler<AppEnv> {
+/** Hono throws when the runtime passed no execution context (a direct `app.fetch` in a test). */
+function backgroundTasks(c: Context<AppEnv>): BackgroundTasks | undefined {
+  try {
+    return c.executionCtx;
+  } catch {
+    return undefined;
+  }
+}
+
+export function requestContext(createPlatform: PlatformFactory): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const platform = createPlatform(c.env);
+    const platform = createPlatform(c.env, backgroundTasks(c));
     const startedAt = platform.now();
     // Always generated here: an inbound X-Request-Id is not trusted.
     const requestId = platform.newRequestId();

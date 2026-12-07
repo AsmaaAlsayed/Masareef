@@ -6,9 +6,11 @@ import { drizzle } from 'drizzle-orm/d1';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
 import { POLICY_VERSIONS } from '../policies.js';
+import { PUBLIC_ROUTES } from '../public-routes.js';
 import { createWorkersPlatform } from '../platform.js';
 import { betterAuthSession } from '../session.js';
 import { testBindings } from '../test-support/bindings.js';
+import { capturingSender } from '../services/email/sender.js';
 import { AUTH_BASE_PATH, createAuth } from './auth.js';
 
 const ORIGIN = env.BETTER_AUTH_URL;
@@ -29,6 +31,7 @@ function auth() {
     database: drizzle(env.DB),
     config: { secret: env.BETTER_AUTH_SECRET, baseURL: ORIGIN },
     writeLog: (line) => logLines.push(line),
+    emailSender: capturingSender,
   });
 }
 
@@ -191,6 +194,7 @@ describe('data minimisation (NFR-023)', () => {
       } as unknown as D1Database),
       config: { secret: env.BETTER_AUTH_SECRET, baseURL: ORIGIN },
       writeLog: (line) => logLines.push(line),
+      emailSender: capturingSender,
     });
     const response = await failing.handler(
       post('/sign-up/email', { email: EMAIL, password: newPassphrase(), name: '', ...termsBody() }),
@@ -355,6 +359,7 @@ describe('the authenticator (FR-019 criterion 2, NFR-018)', () => {
       database: drizzle(env.DB),
       config: { secret: `${env.BETTER_AUTH_SECRET.slice(1)}Q`, baseURL: ORIGIN },
       writeLog: () => undefined,
+      emailSender: capturingSender,
     });
     const session = await other.api.getSession({
       headers: new Headers({ Authorization: `Bearer ${bearer}` }),
@@ -414,8 +419,11 @@ describe('the authenticator (FR-019 criterion 2, NFR-018)', () => {
 });
 
 describe('library endpoints stay unreachable (default deny)', () => {
+  /** Library paths that one of our own routes now serves (T-025 onward), as `METHOD /path`. */
+  const SERVED_BY_OUR_ROUTES = new Set(['POST /sign-up/email']);
+
   /** Every endpoint this configuration of the library defines, as `METHOD /path`. */
-  function libraryEndpoints(): { method: string; path: string }[] {
+  function allLibraryEndpoints(): { method: string; path: string }[] {
     const endpoints = Object.values(auth().api) as unknown as {
       path?: string;
       options?: { method?: string | string[] };
@@ -430,8 +438,26 @@ describe('library endpoints stay unreachable (default deny)', () => {
     });
   }
 
+  /** The library endpoints that no route of ours serves: each must stay unreachable. */
+  function libraryEndpoints(): { method: string; path: string }[] {
+    return allLibraryEndpoints().filter(
+      ({ method, path }) => !SERVED_BY_OUR_ROUTES.has(`${method} ${path}`),
+    );
+  }
+
+  it('our_routes_on_library_paths_are_exactly_the_public_ones', () => {
+    const served = allLibraryEndpoints()
+      .map(({ method, path }) => `${method} ${path}`)
+      .filter((route) => SERVED_BY_OUR_ROUTES.has(route));
+    expect(served).toEqual([...SERVED_BY_OUR_ROUTES]);
+    for (const route of SERVED_BY_OUR_ROUTES) {
+      const [method, path] = route.split(' ');
+      expect(PUBLIC_ROUTES).toContainEqual({ method, path: `${AUTH_BASE_PATH}${path ?? ''}` });
+    }
+  });
+
   it('the_library_defines_the_endpoints_this_test_looks_for', () => {
-    const paths = libraryEndpoints().map(({ path }) => path);
+    const paths = allLibraryEndpoints().map(({ path }) => path);
     for (const expected of [
       '/sign-up/email',
       '/sign-in/email',

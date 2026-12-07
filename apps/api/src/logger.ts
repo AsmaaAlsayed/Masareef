@@ -6,7 +6,8 @@ import { CONFIGURATION_VARIABLES } from './config.js';
  */
 export interface LogFields {
   ts?: string;
-  level?: 'info' | 'error';
+  /** `warn`: the request succeeded but something it relies on did not (T-025: breach check). */
+  level?: 'info' | 'warn' | 'error';
   request_id?: string;
   method?: string;
   route?: string;
@@ -50,7 +51,7 @@ function httpStatus(value: unknown): unknown {
 
 const ALLOWED_FIELDS: Record<keyof LogFields, (value: unknown) => unknown> = {
   ts: matching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
-  level: matching(/^(?:info|error)$/),
+  level: matching(/^(?:info|warn|error)$/),
   request_id: matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/),
   method: (value) => (typeof value === 'string' && METHODS.has(value) ? value : undefined),
   // `static`: a page or file of the web build, whose path is not logged (T-017).

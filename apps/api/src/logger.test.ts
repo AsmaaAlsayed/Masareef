@@ -32,6 +32,10 @@ describe('logger', () => {
     expect(line).not.toContain(MARKER);
   });
 
+  it.each(['info', 'warn', 'error'])('keeps_the_%s_level', (level) => {
+    expect(logged({ level }).entry).toEqual({ level });
+  });
+
   it('keeps_every_allowed_field_with_a_valid_value', () => {
     const fields = {
       ts: '2026-11-19T10:00:00.000Z',

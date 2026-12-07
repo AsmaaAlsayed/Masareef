@@ -5,12 +5,16 @@ import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins/bearer';
+import { isLanguage } from '@masareef/core';
 import type { AuthConfig } from '../config.js';
 import { createLogger } from '../logger.js';
 import type { Database } from '../platform.js';
 import { POLICY_VERSIONS } from '../policies.js';
 import { LANGUAGES, authSchema } from '../repositories/schema.js';
+import { VERIFICATION_LINK_LIFETIME_HOURS, renderEmail } from '../services/email/index.js';
+import type { EmailSender } from '../services/email/index.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { LIBRARY_PASSWORD_LENGTH } from './password-rules.js';
 
 /** The library's URLs (verification links, later callbacks) are built under this path. */
 export const AUTH_BASE_PATH = '/api/v1/auth';
@@ -21,13 +25,19 @@ export const SESSION_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
 /** Architecture, "Sessions": expiry is pushed forward when the stored value is over 60 s old. */
 export const SESSION_REFRESH_AFTER_SECONDS = 60;
 
-/** NFR-017 (CR-01): one configuration value each. */
-export const PASSWORD_LENGTH = { min: 15, max: 128 } as const;
+export { PASSWORD_LENGTH } from './password-rules.js';
 
 export interface AuthDependencies {
   readonly database: Database;
   readonly config: AuthConfig;
   readonly writeLog: (line: string) => void;
+  /** Sends the verification email (T-024's sender for this request). Never throws. */
+  readonly emailSender: EmailSender;
+  /**
+   * Where emails are sent after the response (Workers `waitUntil`), so that sign-up for a new
+   * address takes no longer than for a registered one (threat T-03). Without it, sending is awaited.
+   */
+  readonly waitUntil?: ((task: Promise<unknown>) => void) | undefined;
 }
 
 interface TermsInput {
@@ -76,7 +86,19 @@ function libraryLogger(writeLog: (line: string) => void) {
   };
 }
 
-export function createAuth({ database, config, writeLog }: AuthDependencies) {
+/** The language stored with the account; it is never missing (NOT NULL), English if it were. */
+function languageOf(user: object): 'en' | 'ar' {
+  const language = (user as { language?: unknown }).language;
+  return isLanguage(language) ? language : 'en';
+}
+
+export function createAuth({
+  database,
+  config,
+  writeLog,
+  emailSender,
+  waitUntil,
+}: AuthDependencies) {
   return betterAuth({
     appName: 'Masareef',
     baseURL: config.baseURL,
@@ -88,9 +110,25 @@ export function createAuth({ database, config, writeLog }: AuthDependencies) {
       enabled: true,
       requireEmailVerification: true,
       autoSignIn: false,
-      minPasswordLength: PASSWORD_LENGTH.min,
-      maxPasswordLength: PASSWORD_LENGTH.max,
+      // Our routes apply NFR-017 first, in characters (password-rules.ts); these are a backstop.
+      minPasswordLength: LIBRARY_PASSWORD_LENGTH.min,
+      maxPasswordLength: LIBRARY_PASSWORD_LENGTH.max,
       password: { hash: hashPassword, verify: verifyPassword },
+    },
+    emailVerification: {
+      // FR-002: the email goes out when the account is created, in the sign-up screen's language,
+      // with a link on BETTER_AUTH_URL under AUTH_BASE_PATH (`/verify-email`, served by T-026).
+      sendOnSignUp: true,
+      expiresIn: VERIFICATION_LINK_LIFETIME_HOURS * 60 * 60,
+      async sendVerificationEmail({ user, url }) {
+        const content = renderEmail(
+          'verification',
+          { language: languageOf(user), link: url },
+          config.baseURL,
+        );
+        // A failed send is logged by the sender and never fails sign-up (architecture, Resend row).
+        await emailSender.send({ to: user.email, ...content });
+      },
     },
     session: {
       expiresIn: SESSION_LIFETIME_SECONDS,
@@ -119,6 +157,7 @@ export function createAuth({ database, config, writeLog }: AuthDependencies) {
       useSecureCookies: true,
       defaultCookieAttributes: { secure: true, httpOnly: true, sameSite: 'strict', path: '/' },
       ipAddress: { disableIpTracking: true },
+      ...(waitUntil === undefined ? {} : { backgroundTasks: { handler: waitUntil } }),
     },
     // Rate limits and lockout are our own middleware (T-029, T-030): with IP tracking off, the
     // library's limiter would put every caller in one shared bucket per path.

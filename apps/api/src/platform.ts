@@ -28,8 +28,16 @@ export interface Deadline {
   cancel(): void;
 }
 
-/** An HTTPS request to an outside service (Resend; later Google's keys, Have I Been Pwned). */
+/** An HTTPS request to an outside service (Resend, Have I Been Pwned; later Google's keys). */
 export type OutboundFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/** Work that may finish after the response is sent: on Workers, the request's `waitUntil`. */
+export interface BackgroundTasks {
+  waitUntil(task: Promise<unknown>): void;
+}
+
+/** Builds the platform for one request; `background` is absent where the runtime has none. */
+export type PlatformFactory = (bindings: WorkerBindings, background?: BackgroundTasks) => Platform;
 
 export interface Platform {
   /** Raw configuration values by name, validated by loadConfig. */
@@ -41,6 +49,12 @@ export interface Platform {
   /** Every call is given a deadline by its caller (architecture C5: 3 seconds, "Interfaces"). */
   readonly fetch: OutboundFetch;
   readonly writeLog: (line: string) => void;
+  /**
+   * Keeps the request alive for a task that finishes after the response (T-025: the verification
+   * email, so that sign-up answers as fast for a new address as for a registered one). `undefined`
+   * when there is no such facility; callers then wait for the task before answering.
+   */
+  readonly waitUntil: ((task: Promise<unknown>) => void) | undefined;
   /**
    * Answers a page or file request from the web build, falling back to index.html for client-side
    * routes. `undefined` when no web build is attached. The response's headers can be changed.
@@ -69,6 +83,7 @@ function serveFrom(assets: Fetcher): (request: Request) => Promise<Response> {
 
 export function createWorkersPlatform(
   bindings: WorkerBindings,
+  background?: BackgroundTasks,
   overrides: Partial<Pick<Platform, 'startDeadline'>> = {},
 ): Platform {
   return {
@@ -91,6 +106,7 @@ export function createWorkersPlatform(
     startDeadline: overrides.startDeadline ?? startTimerDeadline,
     fetch: (url, init) => fetch(url, init),
     writeLog: (line) => console.log(line),
+    waitUntil: background === undefined ? undefined : (task) => background.waitUntil(task),
     serveStatic: bindings.ASSETS ? serveFrom(bindings.ASSETS) : undefined,
   };
 }

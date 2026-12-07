@@ -7,14 +7,15 @@ import { corsPreflight } from './middleware/cors.js';
 import { requestContext, requireConfiguration } from './middleware/request-context.js';
 import { responseHeaders } from './middleware/response-headers.js';
 import { createRouter } from './openapi.js';
-import type { Platform, WorkerBindings } from './platform.js';
+import type { PlatformFactory } from './platform.js';
+import { authRoutes } from './routes/auth.js';
 import { configRoutes } from './routes/config.js';
 import { healthRoutes } from './routes/health.js';
 import { noSession } from './session.js';
 import type { Authenticator } from './session.js';
 
 export function createApp(
-  createPlatform: (bindings: WorkerBindings) => Platform,
+  createPlatform: PlatformFactory,
   authenticate: Authenticator = noSession,
 ): OpenAPIHono<AppEnv> {
   const app = createRouter();
@@ -32,6 +33,7 @@ export function createApp(
   // Every route goes through createRouter (openapi.ts), so it is in apps/api/openapi.json.
   app.route('/api/v1/health', healthRoutes);
   app.route('/api/v1', configRoutes);
+  app.route('/api/v1', authRoutes);
 
   // No API route matched. A GET or HEAD outside /api is a page or file of the web build: it reaches
   // here only through every layer above, so it carries the same headers as the API (NFR-020).

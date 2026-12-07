@@ -2,6 +2,7 @@ import { createAuth } from './auth/auth.js';
 import type { Auth } from './auth/auth.js';
 import { loadConfig } from './config.js';
 import type { Platform } from './platform.js';
+import { emailSenderFor } from './services/email/index.js';
 
 export interface Session {
   readonly userId: string;
@@ -16,13 +17,22 @@ export const noSession: Authenticator = () => Promise.resolve(null);
 /** One library instance per request: the platform is made for each request (request-context.ts). */
 const instances = new WeakMap<Platform, Auth>();
 
-export function authFor(platform: Platform): Auth {
+/**
+ * The library for this request. `requestId` goes on the log line of a failed email; routes that can
+ * send email pass it. The first call for a request creates the instance, and the authenticator,
+ * which sends nothing, runs only for routes that are not public, so the two never share a request
+ * in which an email is sent.
+ */
+export function authFor(platform: Platform, requestId?: string): Auth {
   let auth = instances.get(platform);
   if (auth === undefined) {
+    const config = loadConfig(platform.configuration);
     auth = createAuth({
       database: platform.database(),
-      config: loadConfig(platform.configuration).auth,
+      config: config.auth,
       writeLog: platform.writeLog,
+      emailSender: emailSenderFor(platform, config.email, requestId),
+      waitUntil: platform.waitUntil,
     });
     instances.set(platform, auth);
   }

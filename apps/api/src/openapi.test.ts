@@ -41,6 +41,7 @@ describe('route inventory (NFR-016)', () => {
       'GET /api/v1/config',
       'GET /api/v1/health/live',
       'GET /api/v1/health/ready',
+      'POST /api/v1/auth/sign-up/email',
     ]);
     expect(() => assertRouteInventory(deployedApp())).not.toThrow();
   });

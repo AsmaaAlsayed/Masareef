@@ -1,6 +1,26 @@
 // Generated from apps/api/openapi.json by `npm run openapi:generate`. Do not edit by hand.
 
 export interface paths {
+  '/api/v1/auth/sign-up/email': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create an account with email and password
+     * @description Public. Answers 200 with the same body whether or not the address already has an account; a new account is unverified until the emailed link is opened.
+     */
+    post: operations['signUpWithEmail'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/config': {
     parameters: {
       query?: never;
@@ -71,6 +91,9 @@ export interface components {
       /** @enum {string} */
       code:
         | 'validation_failed'
+        | 'password_too_short'
+        | 'password_too_long'
+        | 'password_compromised'
         | 'unauthenticated'
         | 'not_found'
         | 'too_large'
@@ -86,6 +109,37 @@ export interface components {
       title: string;
       type: string;
     };
+    SignUpRequest: {
+      /**
+       * Format: email
+       * @description At most 254 characters
+       */
+      email: string;
+      /**
+       * @description The sign-up screen language; the verification email is sent in it
+       * @enum {string}
+       */
+      language: 'en' | 'ar';
+      /** @description 15 to 128 characters, any Unicode including spaces; refused if found in the breached-password corpus */
+      password: string;
+      /**
+       * @description The 18-or-older and terms confirmation (FR-003); must be true
+       * @enum {boolean}
+       */
+      termsAccepted: true;
+      /**
+       * @description The terms version shown, which must be the current one from GET /config
+       * @enum {string}
+       */
+      termsVersion: '1';
+    };
+    SignUpResponse: {
+      /**
+       * @description Tell the person to check their inbox; says nothing about the account
+       * @enum {string}
+       */
+      result: 'check_inbox';
+    };
     Status: {
       /** @enum {string} */
       status: 'ok';
@@ -99,6 +153,48 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  signUpWithEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SignUpRequest'];
+      };
+    };
+    responses: {
+      /** @description Check your inbox */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignUpResponse'];
+        };
+      };
+      /** @description Bad Request: validation_failed (with errors per field), password_too_short, password_too_long or password_compromised */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Internal Server Error (internal: an unexpected failure or incomplete configuration) */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   getConfig: {
     parameters: {
       query?: never;

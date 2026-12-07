@@ -543,19 +543,33 @@ describe('order of checks', () => {
 });
 
 describe('default deny', () => {
-  it('public_routes_are_exactly_the_health_endpoints_and_config', () => {
+  it('public_routes_are_exactly_the_health_endpoints_config_and_sign_up', () => {
     expect(PUBLIC_ROUTES).toEqual([
       { method: 'GET', path: LIVE },
       { method: 'GET', path: READY },
       { method: 'GET', path: '/api/v1/config' },
+      { method: 'POST', path: '/api/v1/auth/sign-up/email' },
     ]);
   });
 
   it('every_public_route_answers_without_a_session', async () => {
-    for (const { path } of PUBLIC_ROUTES) {
+    for (const { path } of PUBLIC_ROUTES.filter(({ method }) => method === 'GET')) {
       expect((await production(path)).status, path).toBe(200);
       expect((await production(`${path}?x=1`)).status, path).toBe(200);
       expect((await production(path, { method: 'HEAD' })).status, path).toBe(200);
+    }
+  });
+
+  it('the_public_post_route_answers_without_a_session_and_only_for_post', async () => {
+    const path = '/api/v1/auth/sign-up/email';
+    const json = { 'Content-Type': 'application/json' };
+    // Reaches the route's own validation, so it was not refused for want of a session.
+    const posted = await production(path, { method: 'POST', headers: json, body: '{}' });
+    expect(posted.status).toBe(400);
+    expect(await posted.json()).toMatchObject({ code: 'validation_failed' });
+    for (const method of ['GET', 'PUT', 'PATCH', 'DELETE']) {
+      const init = method === 'GET' ? {} : { method, headers: json, body: '{}' };
+      expect((await production(path, init)).status, method).toBe(401);
     }
   });
 

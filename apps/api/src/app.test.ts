@@ -49,7 +49,7 @@ function appWith(bindings: WorkerBindings, clock?: ManualClock) {
   const overrides = clock ? { startDeadline: (ms: number) => clock.startDeadline(ms) } : {};
   // Signed in, so that test routes are reachable behind the default-deny layer (T-015).
   const app = createApp(
-    (current) => createWorkersPlatform(current, overrides),
+    (current, background) => createWorkersPlatform(current, background, overrides),
     () => Promise.resolve({ userId: 'test-user' }),
   );
   app.get(THROWS, () => {

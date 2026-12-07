@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { ConfigurationError } from './config.js';
 import type { Config } from './config.js';
 import type { Platform, WorkerBindings } from './platform.js';
@@ -39,6 +40,10 @@ export type ProblemStatus = keyof typeof PROBLEM_TITLES;
 /** The stable codes the clients translate (architecture, "Interfaces"). Later tasks add theirs. */
 export const PROBLEM_CODES = [
   'validation_failed',
+  // NFR-017, sign-up (T-025) and later password reset (T-031).
+  'password_too_short',
+  'password_too_long',
+  'password_compromised',
   'unauthenticated',
   'not_found',
   'too_large',
@@ -94,8 +99,23 @@ export function refuse(c: Context<AppEnv>, status: ProblemStatus, code: ProblemC
   return problem(c, status, code);
 }
 
+/**
+ * The router's own refusals of a body it cannot read: 400 for malformed JSON, 415 for a body that
+ * is not declared as JSON. Both are the client's input, so they are `validation_failed` against the
+ * body as a whole, never a 500 (T-025). The exception's message is not passed on.
+ */
+const BODY_REFUSALS: Readonly<Record<number, string>> = {
+  400: 'invalid_json',
+  415: 'unsupported_media_type',
+};
+
 /** The catch-all: details go to the log line, the client gets only the generic problem. */
 export function unexpectedError(c: Context<AppEnv>, error: unknown): Response {
+  const bodyRefusal = error instanceof HTTPException ? BODY_REFUSALS[error.status] : undefined;
+  if (bodyRefusal !== undefined) {
+    c.set('failure', { errorCode: 'validation_failed' });
+    return problem(c, 400, 'validation_failed', [{ field: 'body', code: bodyRefusal }]);
+  }
   c.set(
     'failure',
     error instanceof ConfigurationError

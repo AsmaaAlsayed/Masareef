@@ -12,4 +12,6 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { method: 'GET', path: '/api/v1/health/live' },
   { method: 'GET', path: '/api/v1/health/ready' },
   { method: 'GET', path: '/api/v1/config' },
+  // T-025. Rate-limited by T-029 (NFR-019: 5 per IP per hour).
+  { method: 'POST', path: '/api/v1/auth/sign-up/email' },
 ];

@@ -41,6 +41,9 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts'],
+    // Each Argon2id hash is real CPU work (NFR-017: about 0.4 to 0.6 s here), and several test
+    // files hash in parallel, so a test that signs up and signs in can pass 5 s on a busy machine.
+    testTimeout: 20_000,
     setupFiles: ['src/test-support/setup.ts'],
     coverage: {
       provider: 'istanbul',
